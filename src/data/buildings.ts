@@ -34,6 +34,8 @@ export interface BuildingDef {
   storage?: { slots: number };
   belt?: { speed: number };
   inserter?: { swingTime: number };
+  /** takes items from behind; deals them round-robin to front / left / right (filter: matching → front only) */
+  splitter?: { buffer: number };
   seller?: true;
   /** visual: emits smoke when working */
   chimney?: boolean;
@@ -65,6 +67,19 @@ export const BUILDINGS: BuildingDef[] = [
     inputs: [],
     outputs: [],
     inserter: { swingTime: 0.55 },
+  },
+  {
+    id: 'splitter',
+    name: 'Belt Splitter',
+    category: 'logistics',
+    w: 1,
+    h: 1,
+    cost: 80,
+    hotkey: 'j',
+    description: 'Takes items from the belt behind it and deals them round-robin to belts in front, left and right, skipping blocked exits. Set a filter to send one item straight ahead and everything else sideways.',
+    inputs: [],
+    outputs: [],
+    splitter: { buffer: 2 },
   },
   {
     id: 'drill',

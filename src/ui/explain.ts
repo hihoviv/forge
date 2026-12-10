@@ -86,6 +86,13 @@ export function explain(w: World, e: Entity): Explanation {
     if (n.satisfaction < 0.999) return { label: 'Overloaded', tone: 'warn', detail: `Demand ${Math.round(n.demandKW)} kW exceeds capacity ${Math.round(n.capacityKW)} kW — machines run at ${Math.round(n.satisfaction * 100)}%.` };
     return { label: 'Energised', tone: 'good', detail: `${n.poles.length} poles · ${n.consumers.length} machines · ${n.generators.length} generators.` };
   }
+  const sp = w.splitters.get(e);
+  if (sp) {
+    const rule = sp.filter ? `Filter: ${itemName(sp.filter)} straight ahead, everything else left/right.` : 'No filter: items are dealt round-robin to front, left and right.';
+    if (w.tick - sp.lastMove < 5 * 60) return { label: 'Splitting', tone: 'good', detail: `${sp.moved} items in the last second. ${rule}` };
+    if (sp.buf.length) return { label: 'Exits blocked', tone: 'bad', detail: `Holding ${itemName(sp.buf[0])} with no exit able to take it. ${rule}` };
+    return { label: 'Idle', tone: 'idle', detail: `Feed it with a belt pointing into its orange intake. ${rule}` };
+  }
   const ins = w.inserters.get(e);
   if (ins) {
     switch (ins.status) {

@@ -114,3 +114,16 @@ export interface PoleC {
   /** network index into World.power.networks (-1 = none) */
   net: number;
 }
+
+export interface SplitterC {
+  dir: import('../core/types').Dir;
+  buf: string[];
+  /** round-robin position over the exits */
+  cursor: number;
+  /** item sent straight ahead; everything else goes to the sides */
+  filter: string | null;
+  movedAcc: number;
+  moved: number;
+  /** tick of the last item handed on */
+  lastMove: number;
+}

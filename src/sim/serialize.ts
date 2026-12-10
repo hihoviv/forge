@@ -1,5 +1,5 @@
 import type { Dir } from '../core/types';
-import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, SellerC, StorageC } from './components';
+import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, SellerC, SplitterC, StorageC } from './components';
 import { generateTerrain, type TerrainData } from './worldgen';
 import { World, type GameMode } from './world';
 
@@ -17,6 +17,7 @@ export interface SaveEntity {
   storage?: StorageC;
   inserter?: Pick<InserterC, 'arm' | 'held' | 'state' | 'moved'>;
   seller?: SellerC;
+  splitter?: Pick<SplitterC, 'buf' | 'cursor' | 'filter'>;
   generator?: Pick<GeneratorC, 'fuelItem' | 'fuelCount' | 'energy' | 'supplied'>;
 }
 
@@ -88,6 +89,8 @@ export function serializeWorld(w: World, name: string): SaveFile {
     if (ins) se.inserter = { arm: ins.arm, held: ins.held, state: ins.state, moved: ins.moved };
     const sel = w.sellers.get(id);
     if (sel) se.seller = clone(sel);
+    const sp = w.splitters.get(id);
+    if (sp) se.splitter = { buf: [...sp.buf], cursor: sp.cursor, filter: sp.filter };
     const g = w.generators.get(id);
     if (g) se.generator = { fuelItem: g.fuelItem, fuelCount: g.fuelCount, energy: g.energy, supplied: g.supplied };
     entities.push(se);
@@ -134,6 +137,7 @@ export function deserializeWorld(save: SaveFile, terrain?: TerrainData): World {
     if (se.storage) Object.assign(w.storages.get(e)!, se.storage);
     if (se.inserter) Object.assign(w.inserters.get(e)!, se.inserter);
     if (se.seller) Object.assign(w.sellers.get(e)!, se.seller);
+    if (se.splitter) Object.assign(w.splitters.get(e)!, { buf: [...se.splitter.buf], cursor: se.splitter.cursor, filter: se.splitter.filter });
     if (se.generator) Object.assign(w.generators.get(e)!, se.generator);
   }
   w.reg.peekNextId = Math.max(w.reg.peekNextId, save.nextId);

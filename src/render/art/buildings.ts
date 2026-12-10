@@ -284,6 +284,20 @@ function pole(s: Scene): void {
   s.box(0.43, 0.43, 2.45, 0.14, 0.14, 0.05, PAL.teal, { layer: 2.45, bevel: false });
 }
 
+function splitter(s: Scene): void {
+  s.box(0.06, 0.06, 0, 0.88, 0.88, 0.1, PAL.steelDark, { bevel: false });
+  // intake hood at the back (orange) and housing
+  s.box(0.08, 0.2, 0.1, 0.22, 0.6, 0.26, PAL.orange, { layer: 0.1 });
+  s.box(0.3, 0.14, 0.1, 0.6, 0.72, 0.2, PAL.steel, { metal: true, layer: 0.1, top: '#3a424c' });
+  // three teal exit arrows painted on the deck
+  s.add(0.31, 0, (P) => {
+    const arrow = (pts: [number, number][]) => P.poly(pts.map(([u, v]) => { const [x, y] = s.pt(u, v); return P.p(x, y, 0.305); }), PAL.teal, 'rgba(0,0,0,0.4)', 0.5);
+    arrow([[0.62, 0.42], [0.82, 0.5], [0.62, 0.58]]); // front
+    arrow([[0.52, 0.3], [0.6, 0.18], [0.68, 0.3]]); // left (north at rot 0)
+    arrow([[0.52, 0.7], [0.6, 0.82], [0.68, 0.7]]); // right
+  });
+}
+
 function inserterBase(s: Scene): void {
   s.box(0.14, 0.14, 0, 0.72, 0.72, 0.1, PAL.steelDark, { deco: { front: (P, F) => P.stripes(F, 0, 0.1, 1, 0.9, PAL.yellow, '#15171b', 5) } });
   s.cyl(0.5, 0.5, 0.1, 0.24, 0.16, PAL.steel, { metal: true, cap: PAL.steelLight });
@@ -300,6 +314,7 @@ export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
   inserter: { draw: inserterBase, maxZ: 0.5, shadowH: 0.5, anchors: {}, hasFront: false },
   assembler: { draw: assembler, maxZ: 1.8, shadowH: 1.5, anchors: { fan1: [0.9, 0.85, 1.58], fan2: [0.9, 2.15, 1.58], lamp: [2.55, 0.42, 1.55], window: [1.5, 1.5, 0.75] }, hasFront: false },
   generator: { draw: generator, maxZ: 2.8, shadowH: 1.4, anchors: { smoke: [0.6, 0.6, 2.7], lamp: [1.69, 1.42, 0.9], fire: [1.45, 0.95, 0.45] }, hasFront: false },
+  splitter: { draw: splitter, maxZ: 0.6, shadowH: 0.3, anchors: { item: [0.55, 0.5, 0.32] }, hasFront: false },
   pole: { draw: pole, maxZ: 2.6, shadowH: 2.4, anchors: { wire: [0.5, 0.5, 2.3] }, hasFront: false },
 };
 

@@ -3,6 +3,7 @@ import { MAX_TICKS_PER_FRAME, TICK_RATE } from './constants';
 import { beltSecond, beltSystem } from './systems/belts';
 import { inserterSystem } from './systems/inserters';
 import { powerSecond, powerSystem } from './systems/power';
+import { splitterSecond, splitterSystem } from './systems/splitters';
 import { crafterSystem, drillSystem, machineSecond, outputSystem } from './systems/machines';
 import type { World } from './world';
 
@@ -13,12 +14,14 @@ export function tickWorld(w: World): void {
   crafterSystem(w);
   outputSystem(w);
   inserterSystem(w);
+  splitterSystem(w);
   beltSystem(w);
   w.tick++;
   if (w.tick % TICK_RATE === 0) {
     beltSecond(w);
     machineSecond(w, TICK_RATE);
     powerSecond(w, TICK_RATE);
+    splitterSecond(w);
     w.stats.roll(w.mode === 'sandbox' ? 0 : w.credits);
     checkMilestones(w);
   }

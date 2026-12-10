@@ -4,7 +4,7 @@ import { BUILDING } from '../data/buildings';
 import { ITEM } from '../data/items';
 import { RECIPE } from '../data/recipes';
 import { RESOURCE_BY_INDEX } from '../data/resources';
-import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, StorageC, Transform } from './components';
+import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform } from './components';
 import type { PowerState } from './systems/power';
 import { newUtil } from './components';
 import { DAY_TICKS, EXPLORE_RADIUS, H_MOUNTAIN, H_WATER, LEVEL_COST, STARTING_CREDITS, TICK_RATE, TREE_CLEAR_COST } from './constants';
@@ -58,6 +58,7 @@ export class World {
   readonly sellers = this.reg.store<SellerC>('seller');
   readonly generators = this.reg.store<GeneratorC>('generator');
   readonly poles = this.reg.store<PoleC>('pole');
+  readonly splitters = this.reg.store<SplitterC>('splitter');
 
   credits: number;
   tick = 0;
@@ -245,6 +246,7 @@ export class World {
       this.generators.set(e, { fuelItem: null, fuelCount: 0, energy: 0, loadKW: 0, status: 'unconnected', supplied: 0, util: newUtil() });
       this.powerDirty = true;
     }
+    if (def.splitter) this.splitters.set(e, { dir: rot, buf: [], cursor: 0, filter: null, movedAcc: 0, moved: 0, lastMove: -1e9 });
     if (def.pole) {
       this.poles.set(e, { net: -1 });
       this.powerDirty = true;
@@ -304,6 +306,8 @@ export class World {
     if (d) for (const it of d.out) add(it, 1);
     const g = this.generators.get(e);
     if (g?.fuelItem) add(g.fuelItem, g.fuelCount);
+    const sp = this.splitters.get(e);
+    if (sp) for (const it of sp.buf) add(it, 1);
     const s = this.storages.get(e);
     if (s) for (const [k, n] of Object.entries(s.items)) add(k, n);
     const ins = this.inserters.get(e);
@@ -350,10 +354,19 @@ export class World {
     if (b) b.dir = rot;
     const ins = this.inserters.get(e);
     if (ins) ins.dir = rot;
+    const sp = this.splitters.get(e);
+    if (sp) sp.dir = rot;
     this.topologyDirty = true;
     this.powerDirty = true;
     this.emit({ type: 'changed', e });
     return true;
+  }
+
+  setFilter(e: Entity, item: string | null): void {
+    const sp = this.splitters.get(e);
+    if (!sp || sp.filter === item) return;
+    sp.filter = item;
+    this.emit({ type: 'changed', e });
   }
 
   setRecipe(e: Entity, recipe: string | null): void {

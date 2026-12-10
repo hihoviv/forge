@@ -1,5 +1,5 @@
 const KEYS: [string, string][] = [
-  ['1 – 7', 'Select building (see toolbar)'],
+  ['1 – 0, J', 'Select building (see toolbar)'],
   ['Left click', 'Place building / select'],
   ['Left drag', 'Lay conveyor run (belt tool) · pan (select tool)'],
   ['Right / middle drag', 'Pan camera'],
@@ -17,6 +17,7 @@ const KEYS: [string, string][] = [
   [', and .', 'Slower / faster simulation'],
   ['L', 'Logistics (belt flow) overlay'],
   ['O', 'Machine status overlay'],
+  ['G', 'Power grid overlay'],
   ['P', 'Production statistics'],
   ['N', 'Notification centre'],
   ['Home', 'Return camera to HQ'],
@@ -48,6 +49,8 @@ export function HelpOverlay({ onClose }: { onClose: () => void }) {
             <li>Drag <b>Conveyor Belts</b> (1) from the output toward a <b>Blast Furnace</b> (4). Belts must point into an orange input port.</li>
             <li>Furnaces burn <b>Coal</b>: mine a coal deposit and merge it onto the ore belt, or feed the second input.</li>
             <li>Belt ingots into a <b>Hydraulic Press</b> (5) for plates and gears, then into the <b>Freight Terminal</b> to earn credits.</li>
+            <li>Power: a <b>Coal Generator</b> (8) fed with coal, wired with <b>Power Poles</b> (9), runs electric <b>Assembly Plants</b> (0) that build circuits, motors, frames and displays.</li>
+            <li>A <b>Belt Splitter</b> (J) divides a belt three ways; give it a filter to sort one item out of a mixed belt.</li>
             <li>The inspector explains exactly why any machine is idle, starved, blocked or out of fuel.</li>
           </ol>
         </div>

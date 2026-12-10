@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import type { Game } from '../../game/game';
 import { BUILDING } from '../../data/buildings';
-import { ITEM, itemName } from '../../data/items';
+import { ITEM, ITEMS, itemName } from '../../data/items';
 import { RECIPE, recipesFor } from '../../data/recipes';
 import { RESOURCE_BY_INDEX } from '../../data/resources';
 import { DIR_NAMES } from '../../core/types';
@@ -224,6 +224,26 @@ export function Inspector({ game }: { game: Game }) {
           </div>
           <NetworkSection w={w} net={w.power.netOf.get(e)} />
         </>
+      )}
+      {w.splitters.has(e) && (
+        <div className="section">
+          <div className="label">Filter</div>
+          <select
+            className="input"
+            value={w.splitters.get(e)!.filter ?? ''}
+            onChange={(ev) => {
+              w.setFilter(e, ev.target.value || null);
+              game.bump();
+            }}
+          >
+            <option value="">None — split evenly three ways</option>
+            {ITEMS.map((it) => (
+              <option key={it.id} value={it.id}>
+                {it.name} → straight ahead
+              </option>
+            ))}
+          </select>
+        </div>
       )}
       {isPole && <NetworkSection w={w} net={w.power.netOf.get(e)} />}
 

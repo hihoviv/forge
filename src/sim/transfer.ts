@@ -67,12 +67,20 @@ function storageAccept(w: World, e: Entity, s: StorageC, item: string, simulate:
   return true;
 }
 
+function splitterAccept(w: World, e: Entity, item: string, simulate: boolean): boolean {
+  const sp = w.splitters.get(e)!;
+  if (sp.buf.length >= BUILDING[w.tf.get(e)!.kind].splitter!.buffer) return false;
+  if (!simulate) sp.buf.push(item);
+  return true;
+}
+
 /** Accept an item into a building, ignoring port geometry (robotic arms use this). */
 export function acceptItem(w: World, e: Entity, item: string, simulate: boolean): boolean {
   const c = w.crafters.get(e);
   if (c) return crafterAccept(w, e, c, item, simulate);
   const s = w.storages.get(e);
   if (s) return storageAccept(w, e, s, item, simulate);
+  if (w.splitters.has(e)) return splitterAccept(w, e, item, simulate);
   const g = w.generators.get(e);
   if (g) {
     const slots = BUILDING[w.tf.get(e)!.kind].generator!.fuelSlots;
@@ -157,5 +165,7 @@ export function pushToTile(w: World, item: string, fx: number, fy: number, dir: 
   const b = w.belts.get(e);
   if (b) return beltAccept(b, item, dir, overflow, simulate);
   if (w.inserters.has(e)) return false;
+  const sp = w.splitters.get(e);
+  if (sp) return sp.dir === dir && splitterAccept(w, e, item, simulate);
   return insertViaPort(w, e, item, fx, fy, dir, simulate);
 }

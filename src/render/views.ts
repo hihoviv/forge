@@ -115,6 +115,13 @@ export class BuildingView {
       this.root.addChild(this.part, this.part2);
       const [wx, wy] = off('window');
       this.addGlow('window', wx, wy, 0x5fe3d6, 0.9);
+    } else if (t.kind === 'splitter') {
+      this.held = new Sprite(Texture.EMPTY);
+      this.held.anchor.set(0.5, 0.65);
+      const [ix, iy] = off('item');
+      this.held.position.set(ix, iy);
+      this.held.visible = false;
+      this.root.addChild(this.held);
     } else if (t.kind === 'generator') {
       const [fx, fy] = off('fire');
       this.addGlow('mouth', fx, fy, 0xff7a24, 0.5);
@@ -231,6 +238,12 @@ export class BuildingView {
       const fi = Math.floor(this.phase * 14) % FAN_FRAMES;
       this.part!.texture = this.atlas.tex(`p_fan_${fi}`);
       this.part2!.texture = this.atlas.tex(`p_fan_${(fi + 3) % FAN_FRAMES}`);
+    } else if (this.kind === 'splitter') {
+      const sp = w.splitters.get(e)!;
+      if (sp.buf.length) {
+        this.held!.texture = this.atlas.tex(`item_${sp.buf[0]}`);
+        this.held!.visible = true;
+      } else this.held!.visible = false;
     } else if (this.kind === 'generator') {
       const g = w.generators.get(e)!;
       status = g.status === 'idle' ? 'waiting' : g.status;
