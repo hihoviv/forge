@@ -240,8 +240,8 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 ::-webkit-scrollbar-track { background: transparent; }
 
 /* ------------------------------------------------ research */
-.modal.research { width: min(96vw, 76rem); }
-.rtree { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(13rem, 1fr); gap: 0.7rem; padding: 0.8rem; overflow-x: auto; }
+.modal.research { width: min(97vw, 100rem); }
+.rtree { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11.5rem, 1fr); gap: 0.7rem; padding: 0.8rem; overflow-x: auto; }
 .rcol { display: flex; flex-direction: column; gap: 0.6rem; }
 .rcard { background: #12161b; border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; }
 .rcard p { margin: 0; line-height: 1.35; }

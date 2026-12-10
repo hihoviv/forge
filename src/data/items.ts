@@ -45,6 +45,14 @@ export const ITEMS: ItemDef[] = [
   { id: 'motor', name: 'Electric Motor', shape: 'motor', color: '#4f5b68', color2: '#d48448', stack: 50, price: 78, description: 'Wound stator around a geared shaft.' },
   { id: 'frame', name: 'Reinforced Frame', shape: 'frame', color: '#7d8a96', color2: '#a5765a', stack: 50, price: 74, description: 'Brick-ballasted structural frame.' },
   { id: 'display', name: 'Display Panel', shape: 'panel', color: '#2b3a48', color2: '#7fe0e8', stack: 50, price: 150, description: 'Glass display on an aluminium chassis, driven by a circuit board.' },
+  { id: 'rare_ingot', name: 'Rare Earth Ingot', shape: 'ingot', color: '#6b3f99', color2: '#c39af0', stack: 100, price: 26, description: 'Refined lanthanide metal. Two rare earth ores.' },
+  { id: 'magnet', name: 'Rare Earth Magnet', shape: 'ingot', color: '#a33b4c', color2: '#d9d9e0', stack: 100, price: 16, description: 'Sintered permanent magnet — the heart of a servo.' },
+  { id: 'steel_gear', name: 'Steel Gear', shape: 'gear', color: '#4d5a68', color2: '#9fb0c2', stack: 100, price: 40, description: 'Hardened gear cut from steel plate.' },
+  { id: 'heat_sink', name: 'Heat Sink', shape: 'plate', color: '#b8c4cf', color2: '#d48448', stack: 100, price: 48, description: 'Finned aluminium block bonded to copper.' },
+  { id: 'optical_fiber', name: 'Optical Fiber', shape: 'wire', color: '#7fe0e8', color2: '#e8fbff', stack: 200, price: 7, description: 'Drawn fused-silica fiber.' },
+  { id: 'control_unit', name: 'Control Unit', shape: 'circuit', color: '#2a4f8a', color2: '#e3c060', stack: 50, price: 195, description: 'Fiber-linked controller: two circuit boards on a heat sink.' },
+  { id: 'servo', name: 'Servo Drive', shape: 'motor', color: '#38424d', color2: '#a33b4c', stack: 50, price: 250, description: 'Precision motor with magnet rotor and steel reduction gears.' },
+  { id: 'robot', name: 'Robotic Unit', shape: 'frame', color: '#e08a3c', color2: '#2a4f8a', stack: 20, price: 1000, description: 'A complete industrial robot: frame, two servos and a control unit.' },
   { id: 'copper_wire', name: 'Copper Wire', shape: 'wire', color: '#d48448', color2: '#f7c08f', stack: 200, price: 3, description: 'Drawn conductor wire.' },
 ];
 

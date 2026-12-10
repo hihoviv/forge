@@ -30,6 +30,7 @@ export const RECIPES: RecipeDef[] = [
   r('smelt_glass', 'Glass Pane', 'smelting', 4, [['sand', 2]], [['glass', 1]]),
   r('smelt_aluminum', 'Aluminium Ingot', 'smelting', 6.4, [['bauxite', 2]], [['aluminum_ingot', 1]]),
   r('smelt_silica', 'Fused Silica', 'smelting', 4.8, [['quartz', 1]], [['silica', 1]]),
+  r('smelt_rare', 'Rare Earth Ingot', 'smelting', 6.4, [['rare_ore', 2]], [['rare_ingot', 1]]),
 
   r('press_iron_plate', 'Iron Plate', 'pressing', 2, [['iron_ingot', 1]], [['iron_plate', 1]]),
   r('press_copper_plate', 'Copper Sheet', 'pressing', 2, [['copper_ingot', 1]], [['copper_plate', 1]]),
@@ -37,11 +38,18 @@ export const RECIPES: RecipeDef[] = [
   r('press_aluminum_sheet', 'Aluminium Sheet', 'pressing', 2, [['aluminum_ingot', 1]], [['aluminum_sheet', 1]]),
   r('press_gear', 'Iron Gear', 'pressing', 2.5, [['iron_plate', 2]], [['iron_gear', 1]]),
   r('press_wire', 'Copper Wire', 'pressing', 1.5, [['copper_ingot', 1]], [['copper_wire', 2]]),
+  r('press_steel_gear', 'Steel Gear', 'pressing', 3, [['steel_plate', 1]], [['steel_gear', 1]]),
+  r('press_magnet', 'Rare Earth Magnet', 'pressing', 3, [['rare_ingot', 1]], [['magnet', 2]]),
+  r('press_fiber', 'Optical Fiber', 'pressing', 2, [['silica', 1]], [['optical_fiber', 2]]),
 
   r('asm_circuit', 'Circuit Board', 'assembly', 4, [['iron_plate', 1], ['copper_wire', 3]], [['circuit', 1]]),
   r('asm_motor', 'Electric Motor', 'assembly', 6, [['iron_gear', 1], ['iron_plate', 1], ['copper_wire', 4]], [['motor', 1]]),
   r('asm_frame', 'Reinforced Frame', 'assembly', 6, [['iron_plate', 4], ['stone_brick', 2]], [['frame', 1]]),
   r('asm_display', 'Display Panel', 'assembly', 8, [['glass', 1], ['circuit', 1], ['aluminum_sheet', 1]], [['display', 1]]),
+  r('asm_heat_sink', 'Heat Sink', 'assembly', 4, [['aluminum_sheet', 1], ['copper_plate', 2]], [['heat_sink', 1]]),
+  r('asm_control_unit', 'Control Unit', 'assembly', 10, [['circuit', 2], ['optical_fiber', 2], ['heat_sink', 1]], [['control_unit', 1]]),
+  r('asm_servo', 'Servo Drive', 'assembly', 10, [['motor', 1], ['magnet', 2], ['steel_gear', 2]], [['servo', 1]]),
+  r('asm_robot', 'Robotic Unit', 'assembly', 20, [['frame', 1], ['servo', 2], ['control_unit', 1]], [['robot', 1]]),
 ];
 
 export const RECIPE: Record<string, RecipeDef> = Object.fromEntries(RECIPES.map((x) => [x.id, x]));

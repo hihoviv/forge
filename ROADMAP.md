@@ -52,4 +52,5 @@ Known Phase 1 simplifications (honest):
 ## Phase 6 — Modes & scale 🟡
 - ✅ Challenge scenarios: 4 data-driven scenarios (fixed seed, budget, head-start research, measured goal, time limit), HUD with live progress + clock, win/lose dialog, saved with the game
 - ✅ Large-factory benchmark: 4,160 entities at ~0.3 ms/tick (tests/perf.test.ts, dev #bench route)
+- 🟡 Content: 33 items, 25 recipes, 18 research projects across 7 tiers — precision parts, rare earths, photonics and robotics chains ending in the ¢1,000 Robotic Unit; integrity tests guarantee every item has a source, every recipe adds value, and research samples are craftable when required
 - ⬜ 150+ recipes

@@ -28,4 +28,5 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'm_sell25k', title: 'Industrial Concern', hint: 'Earn 25,000 credits from shipments.', goal: { type: 'sold', amount: 25000 }, reward: 5000 },
   { id: 'm_motor', title: 'Prime Mover', hint: 'Assemble 25 electric motors.', goal: { type: 'produced', item: 'motor', count: 25 }, reward: 6000 },
   { id: 'm_display', title: 'High Technology', hint: 'Assemble 10 display panels.', goal: { type: 'produced', item: 'display', count: 10 }, reward: 10000 },
+  { id: 'm_robot', title: 'Automaton', hint: 'Assemble a Robotic Unit — frame, two servos and a control unit.', goal: { type: 'produced', item: 'robot', count: 1 }, reward: 25000 },
 ];
