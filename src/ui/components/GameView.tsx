@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Game } from '../../game/game';
 import { useGame } from '../useGame';
+import { ScenarioHud } from './ScenarioHud';
 import { TopBar } from './TopBar';
 import { Toolbar } from './Toolbar';
 import { Inspector } from './Inspector';
@@ -63,6 +64,7 @@ export function GameView({ game, onExit }: { game: Game; onExit: () => void }) {
         <>
           <TopBar game={game} panel={panel} toggle={toggle} onExit={onExit} />
           <Objectives game={game} />
+          <ScenarioHud game={game} onExit={onExit} />
           {panel === 'stats' && <StatsPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'notes' && <NotesPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'help' && <HelpOverlay onClose={() => setPanel(null)} />}

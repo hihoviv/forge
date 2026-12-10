@@ -279,3 +279,15 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .flow-label { font-size: 12px; fill: #e6e8eb; paint-order: stroke; stroke: rgba(12, 14, 17, 0.85); stroke-width: 3px; }
 .flow-rate { fill: #9aa3ad; font-family: ui-monospace, monospace; font-size: 11px; }
 .pad-x { padding: 0 0.2rem 0.4rem; }
+.scenario-list { display: flex; flex-direction: column; gap: 0.35rem; }
+.scenario { display: flex; flex-direction: column; gap: 0.15rem; text-align: left; background: #161a1f; border: 1px solid var(--line); border-radius: 6px; padding: 0.45rem 0.6rem; color: var(--text); cursor: pointer; }
+.scenario:hover { border-color: var(--orange); }
+.scenario .diff { color: var(--orange); letter-spacing: 1px; font-size: 0.7rem; }
+.scenario-hud { position: absolute; top: 4rem; left: 19rem; width: 18rem; padding: 0.5rem 0.7rem; z-index: 8; display: flex; flex-direction: column; gap: 0.2rem; }
+.scenario-hud.urgent { border-color: var(--red); box-shadow: 0 0 0 1px var(--red); }
+.scenario-hud .bar { height: 6px; background: #0e1115; border-radius: 3px; overflow: hidden; }
+.scenario-hud .bar > div { height: 100%; background: linear-gradient(90deg, var(--orange), #ffb26b); transition: width 0.3s; }
+.scenario-result { width: 26rem; padding: 1.2rem 1.4rem; display: flex; flex-direction: column; gap: 0.7rem; text-align: center; }
+.scenario-result .row { justify-content: center; }
+.accent { color: var(--orange); }
+.result-title { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.02em; }

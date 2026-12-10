@@ -7,6 +7,7 @@ import { Menu } from './ui/components/Menu';
 import { GameView } from './ui/components/GameView';
 import { ErrorBoundary } from './ui/components/ErrorBoundary';
 import { applyUiScale } from './ui/settings';
+import { SCENARIO_BY_ID } from './data/scenarios';
 
 type Screen = { s: 'menu' } | { s: 'loading'; text: string } | { s: 'game'; game: Game } | { s: 'error'; text: string };
 
@@ -28,11 +29,12 @@ export function App() {
     })();
   }, []);
 
-  const start = useCallback(async (seed: number, mode: GameMode) => {
-    setScreen({ s: 'loading', text: `Surveying terrain · seed ${seed}` });
+  const start = useCallback(async (seed: number, mode: GameMode, scenario?: string) => {
+    const sc = scenario ? SCENARIO_BY_ID[scenario] : undefined;
+    setScreen({ s: 'loading', text: sc ? `Preparing scenario “${sc.name}”` : `Surveying terrain · seed ${seed}` });
     try {
-      const world = await createWorld(seed, mode);
-      setScreen({ s: 'game', game: new Game(world, `${mode === 'sandbox' ? 'Sandbox' : 'Career'} ${seed}`) });
+      const world = await createWorld(seed, mode, scenario);
+      setScreen({ s: 'game', game: new Game(world, sc ? `Scenario · ${sc.name}` : `${mode === 'sandbox' ? 'Sandbox' : 'Career'} ${seed}`) });
     } catch (e) {
       setScreen({ s: 'error', text: String(e) });
     }

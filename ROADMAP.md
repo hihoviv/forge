@@ -49,5 +49,7 @@ Known Phase 1 simplifications (honest):
 - ✅ Material-flow Sankey (Stats → Flow): every band is a measured edge (mine → ore → product → market/contracts/fuel/power/research), last 60 s
 - ✅ Audio: fully procedural WebAudio — construction/demolition/sale/milestone/research/warning SFX, ambient machine hum, belt rattle, generator rumble, wind and night insects driven by what is on screen; volume setting
 
-## Phase 6 — Modes & scale ⬜
-- ⬜ Scenarios, challenge mode, 150+ recipes, large-map performance work
+## Phase 6 — Modes & scale 🟡
+- ✅ Challenge scenarios: 4 data-driven scenarios (fixed seed, budget, head-start research, measured goal, time limit), HUD with live progress + clock, win/lose dialog, saved with the game
+- ✅ Large-factory benchmark: 4,160 entities at ~0.3 ms/tick (tests/perf.test.ts, dev #bench route)
+- ⬜ 150+ recipes

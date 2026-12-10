@@ -60,6 +60,8 @@ export class Game {
   private unsub: () => void;
   private destroyed = false;
   readonly audio = new AudioEngine();
+  /** the player dismissed the scenario result dialog */
+  scenarioAck = false;
   private audioTimer = 0;
   private lastRevenue = 0;
   private unlockAudio = () => this.audio.unlock();
@@ -76,6 +78,7 @@ export class Game {
       if (ev.type === 'built') this.audio.play(world.belts.has(ev.e) ? 'belt' : 'place', ev.e && world.tf.get(ev.e) ? Math.sqrt(world.tf.get(ev.e)!.w * world.tf.get(ev.e)!.h) / 2 : 1);
       if (ev.type === 'removed') this.audio.play('demolish', Math.sqrt(ev.w * ev.h) / 2);
       if (ev.type === 'milestone') this.audio.play('milestone');
+      if (ev.type === 'scenario') this.audio.play(ev.result === 'won' ? 'milestone' : 'warn');
       if (ev.type === 'research' && ev.done) this.audio.play('research');
       if (ev.type === 'removed' && ev.e === this.selected) this.selected = 0;
       if (ev.type === 'milestone') this.bump();

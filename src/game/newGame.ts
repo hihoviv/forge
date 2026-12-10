@@ -1,3 +1,6 @@
+import { MILESTONES } from '../data/milestones';
+import { milestoneProgress } from '../sim/simulation';
+import { SCENARIO_BY_ID } from '../data/scenarios';
 import { generateTerrain, type TerrainData } from '../sim/worldgen';
 import { World, type GameMode } from '../sim/world';
 import { deserializeWorld, type SaveFile } from '../sim/serialize';
@@ -25,9 +28,17 @@ export function generateInWorker(seed: number, size = MAP_SIZE): Promise<{ terra
   });
 }
 
-export async function createWorld(seed: number, mode: GameMode): Promise<World> {
-  const { terrain } = await generateInWorker(seed);
-  const w = new World(terrain, mode);
+export async function createWorld(seed: number, mode: GameMode, scenarioId?: string): Promise<World> {
+  const sc = scenarioId ? SCENARIO_BY_ID[scenarioId] : undefined;
+  const { terrain } = await generateInWorker(sc ? sc.seed : seed);
+  const w = new World(terrain, sc ? 'career' : mode);
+  if (sc) {
+    w.credits = sc.credits;
+    for (const r of sc.research ?? []) w.research.done.add(r);
+    w.scenario = { id: sc.id, start: 0, result: null, endTick: null };
+    // objectives the scenario's head start already satisfies are pre-completed, without paying their reward
+    for (const m of MILESTONES) if (milestoneProgress(w, m.id) >= 1) w.milestonesDone.add(m.id);
+  }
   // every company starts with a freight terminal next to the spawn clearing
   const { spawnX: sx, spawnY: sy } = terrain;
   outer: for (let r = 0; r < 12; r++)

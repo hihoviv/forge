@@ -5,6 +5,7 @@ import { ITEM } from '../data/items';
 import { RECIPE } from '../data/recipes';
 import { RESOURCE_BY_INDEX } from '../data/resources';
 import { LOCKED_BUILDINGS, LOCKED_RECIPES, RESEARCH_BY_ID, researchFor } from '../data/research';
+import type { ScenarioState } from './scenario';
 import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform, TunnelC, SensorC } from './components';
 import type { PowerState } from './systems/power';
 import { newContractState, type ContractState } from './contracts';
@@ -27,7 +28,8 @@ export type WorldEvent =
   | { type: 'notify'; level: 'info' | 'warn' | 'good'; text: string; x?: number; y?: number }
   | { type: 'milestone'; id: string }
   | { type: 'power' }
-  | { type: 'research'; id: string; done: boolean };
+  | { type: 'research'; id: string; done: boolean }
+  | { type: 'scenario'; result: 'won' | 'lost' };
 
 export interface PlacementCheck {
   ok: boolean;
@@ -90,6 +92,8 @@ export class World {
   /** market saturation multiplier per item (1 = base price) */
   market: Record<string, number> = {};
   contracts: ContractState = newContractState();
+  /** active challenge scenario (career rules), or null */
+  scenario: ScenarioState | null = null;
   /** machines switched off by the player */
   disabled = new Set<Entity>();
   /** machines currently held by a logic sensor (recomputed by sensorSystem) */

@@ -3,8 +3,9 @@ import { deleteSave, listSaves, type SaveMeta } from '../../persistence/saves';
 import type { GameMode } from '../../sim/world';
 import { buildingIconUrl } from '../icons';
 import { fmtCredits, fmtTime } from '../format';
+import { SCENARIOS } from '../../data/scenarios';
 
-export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMode) => void; onLoad: (name: string) => void }) {
+export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMode, scenario?: string) => void; onLoad: (name: string) => void }) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 999999));
   const [mode, setMode] = useState<GameMode>('career');
   const [saves, setSaves] = useState<SaveMeta[] | null>(null);
@@ -23,7 +24,7 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
       </div>
       <div className="menu-card">
         <div className="logo big">FORGE</div>
-        <div className="tagline">Industrial automation · Phase 1</div>
+        <div className="tagline">Industrial automation</div>
         <div className="menu-section">
           <div className="label">Mode</div>
           <div className="seg">
@@ -47,6 +48,23 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
         <button className="btn primary wide" onClick={() => onStart(seed, mode)}>
           New {mode === 'career' ? 'Career' : 'Sandbox'} ▸
         </button>
+        <div className="menu-section">
+          <div className="label">Challenge scenarios</div>
+          <div className="scenario-list">
+            {SCENARIOS.map((sc) => (
+              <button key={sc.id} className="scenario" onClick={() => onStart(sc.seed, 'career', sc.id)} title={sc.description}>
+                <span className="row between">
+                  <b>{sc.name}</b>
+                  <span className="diff">{'◆'.repeat(sc.difficulty)}{'◇'.repeat(3 - sc.difficulty)}</span>
+                </span>
+                <span className="muted small">{sc.description}</span>
+                <span className="mono small accent">
+                  {fmtCredits(sc.credits)} start · {Math.round(sc.timeLimit / 60)} min
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="menu-section">
           <div className="label">Saved factories</div>
           {saves === null && <div className="muted">Reading saves…</div>}
