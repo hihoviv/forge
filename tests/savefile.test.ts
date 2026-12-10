@@ -13,3 +13,16 @@ describe('save file import validation', () => {
     expect(validateSave({ ...save, version: SAVE_VERSION + 1 }, SAVE_VERSION)).toMatch(/different version/);
   });
 });
+
+describe('autosave pruning', () => {
+  it('keeps the newest autosaves and never touches manual saves', async () => {
+    const { excessAutosaves } = await import('../src/persistence/saves');
+    const saves = [
+      { name: 'My base', savedAt: 1 },
+      ...Array.from({ length: 8 }, (_, i) => ({ name: `G${i} (autosave)`, savedAt: 10 + i })),
+    ];
+    const drop = excessAutosaves(saves, 5);
+    expect(drop.sort()).toEqual(['G0 (autosave)', 'G1 (autosave)', 'G2 (autosave)']);
+    expect(drop).not.toContain('My base');
+  });
+});

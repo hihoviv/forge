@@ -2,7 +2,7 @@ import { Application } from 'pixi.js';
 import { DX, DY, type Dir, type Entity } from '../core/types';
 import { BUILDING, isBeltKind, isLineKind } from '../data/buildings';
 import { MILESTONES } from '../data/milestones';
-import { AUTOSAVE_SUFFIX, exportSave, writeSave } from '../persistence/saves';
+import { AUTOSAVE_SUFFIX, pruneAutosaves, exportSave, writeSave } from '../persistence/saves';
 import { getAutosaveMinutes } from '../ui/settings';
 import { TUTORIAL, TUTORIAL_DONE_KEY, type TutorialState } from './tutorial';
 import { History } from '../sim/commands';
@@ -390,10 +390,11 @@ export class Game {
   async autosave(force = false): Promise<void> {
     const min = getAutosaveMinutes();
     if (this.destroyed || (!force && (!min || !this.unsaved || Date.now() - Math.max(this.lastAutosave, this.lastSaved) < min * 60_000))) return;
-    if (this.world.tick < 600) return; // nothing worth keeping in the first 10 seconds
+    if (this.world.tick < 60 * 60) return; // nothing worth keeping in the first minute
     try {
       await writeSave(this.serialize(this.saveName + AUTOSAVE_SUFFIX));
       this.lastAutosave = Date.now();
+      await pruneAutosaves();
       this.bump();
     } catch {
       /* storage full or unavailable: the manual save will report it */

@@ -1,3 +1,4 @@
+import { BlueprintLibrary } from './BlueprintLibrary';
 import { researchFor } from '../../data/research';
 import type { Game } from '../../game/game';
 import { useEffect, useState } from 'react';
@@ -18,6 +19,7 @@ const CATS: [string, string][] = [
 export function Toolbar({ game }: { game: Game }) {
   const tool = game.tool;
   const [cat, setCat] = useState('logistics');
+  const [libOpen, setLibOpen] = useState(false);
   // follow the selected building (hotkeys can pick one from another tab)
   const toolKind = tool.type === 'build' ? tool.kind : null;
   useEffect(() => {
@@ -46,6 +48,11 @@ export function Toolbar({ game }: { game: Game }) {
           <span className="ico">⎘</span>
           <span>Paste</span>
         </button>
+        <button className={'tool ' + (libOpen ? 'on' : '')} onClick={() => setLibOpen(!libOpen)} title="Blueprint library — save copies and reuse them in any game">
+          <span className="ico">▤</span>
+          <span>Library</span>
+        </button>
+        {libOpen && <BlueprintLibrary game={game} onClose={() => setLibOpen(false)} />}
         <button className="tool" onClick={() => game.undo()} disabled={!game.history.canUndo} title="Undo (Ctrl/⌘+Z)">
           <span className="ico">↶</span>
           <span>Undo</span>

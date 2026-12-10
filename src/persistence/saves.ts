@@ -51,6 +51,21 @@ export async function listSaves(): Promise<SaveMeta[]> {
 }
 
 export const AUTOSAVE_SUFFIX = ' (autosave)';
+export const AUTOSAVE_KEEP = 5;
+
+/** Names of autosaves beyond the newest `keep` (manual saves are never included). */
+export function excessAutosaves(saves: Pick<SaveMeta, 'name' | 'savedAt'>[], keep = AUTOSAVE_KEEP): string[] {
+  return saves
+    .filter((s) => s.name.endsWith(AUTOSAVE_SUFFIX))
+    .sort((a, b) => b.savedAt - a.savedAt)
+    .slice(keep)
+    .map((s) => s.name);
+}
+
+/** Delete old autosaves so quick test games do not pile up in the save list. */
+export async function pruneAutosaves(keep = AUTOSAVE_KEEP): Promise<void> {
+  for (const name of excessAutosaves(await listSaves(), keep)) await deleteSave(name);
+}
 
 /** Download a save as a portable .forge.json file. */
 export function exportSave(save: SaveFile): void {
