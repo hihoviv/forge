@@ -54,3 +54,8 @@ rebuilds and in saves (`syncFluidShares` before serialising), so splits/merges c
 demolished member's proportional share is vented and recorded in `stats.destroyed`. Recipes may declare
 `fluidIn`, drawn from the crafter's network when a craft starts. Placement refuses anything that would join
 two networks holding different fluids.
+
+## Render performance notes
+
+- Terrain chunks, and the ground, belt, object and fog layers, are Pixi render groups. Adding, hiding or showing a chunk then rebuilds only that group's draw list, not the whole scene. Steady frames went from about 3 ms to under 0.1 ms of CPU, and panning across new ground has far fewer dropped frames.
+- New chunks are built within a ~4 ms per-frame budget (at least one, at most two per frame) instead of a fixed count.

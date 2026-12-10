@@ -130,7 +130,8 @@ export class TerrainLayer {
   private buildGround(c: Chunk): void {
     const w = this.world, t = w.terrain, size = w.size;
     c.ground?.destroy({ children: true });
-    const g = new Container();
+    // each chunk is its own render group: adding or hiding one does not re-batch the whole terrain
+    const g = new Container({ isRenderGroup: true });
     c.water = [];
     const x0 = c.cx * CHUNK, y0 = c.cy * CHUNK;
     // iterate diagonals so nearer tiles paint over farther ones
@@ -242,11 +243,13 @@ export class TerrainLayer {
     let changed = false;
     const vis: Chunk[] = [];
     let builds = 0;
+    // build new chunks within a frame-time budget (always at least one) so panning stays smooth
+    const t0 = performance.now();
     for (const c of this.chunks) {
       const [bx0, by0, bx1, by1] = c.bounds;
       const v = bx1 > view.x0 && bx0 < view.x1 && by1 > view.y0 && by0 < view.y1;
       if (v) {
-        if (!c.ground && builds < 6) {
+        if (!c.ground && (builds === 0 || (builds < 2 && performance.now() - t0 < 4))) {
           this.buildGround(c);
           this.builtCount++;
           builds++;
