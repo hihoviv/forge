@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { deleteSave, exportSave, importSave, listSaves, readSave, validateSave, type SaveMeta } from '../../persistence/saves';
 import { SAVE_VERSION } from '../../sim/serialize';
+import { TUTORIAL_DONE_KEY } from '../../game/tutorial';
 import type { GameMode } from '../../sim/world';
 import { buildingIconUrl } from '../icons';
 import { fmtCredits, fmtTime } from '../format';
 import { SCENARIOS } from '../../data/scenarios';
 
-export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMode, scenario?: string) => void; onLoad: (name: string) => void }) {
+export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMode, scenario?: string, tutorial?: boolean) => void; onLoad: (name: string) => void }) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 999999));
   const [mode, setMode] = useState<GameMode>('career');
   const [saves, setSaves] = useState<SaveMeta[] | null>(null);
@@ -30,6 +31,7 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
     }
   };
   const latest = saves?.[0];
+  const tutorialDone = localStorage.getItem(TUTORIAL_DONE_KEY) === '1';
   useEffect(() => {
     refresh();
   }, []);
@@ -69,6 +71,9 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
             <button className="btn ghost" onClick={() => setSeed(Math.floor(Math.random() * 999999))} title="Random seed">⟳</button>
           </div>
         </div>
+        <button className={'btn wide tut-start ' + (tutorialDone ? 'ghost' : 'primary')} onClick={() => onStart(seed, 'career', undefined, true)}>
+          {tutorialDone ? 'Replay the tutorial' : 'New to FORGE? Play the tutorial ▸'}
+        </button>
         <button className="btn primary wide" onClick={() => onStart(seed, mode)}>
           New {mode === 'career' ? 'Career' : 'Sandbox'} ▸
         </button>

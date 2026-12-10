@@ -58,7 +58,7 @@ export function Toolbar({ game }: { game: Game }) {
       <div className="catalog">
         <div className="cat-tabs" role="tablist">
           {CATS.map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={cat === id} className={'cat-tab ' + (cat === id ? 'on' : '')} onClick={() => setCat(id)}>
+            <button key={id} data-cat={id} role="tab" aria-selected={cat === id} className={'cat-tab ' + (cat === id ? 'on' : '')} onClick={() => setCat(id)}>
               {label}
             </button>
           ))}
@@ -71,7 +71,7 @@ export function Toolbar({ game }: { game: Game }) {
                 const afford = game.world.canAfford(b.cost);
                 const unlocked = game.world.isBuildingUnlocked(b.id);
                 return (
-                  <button key={b.id} className={'bcard ' + (on ? 'on ' : '') + (afford ? '' : 'poor ') + (unlocked ? '' : 'locked')} onClick={() => game.selectBuild(b.id)}>
+                  <button key={b.id} data-kind={b.id} className={'bcard ' + (on ? 'on ' : '') + (afford ? '' : 'poor ') + (unlocked ? '' : 'locked')} onClick={() => game.selectBuild(b.id)}>
                     {!unlocked && <span className="lock">🔒</span>}
                     <img src={buildingIconUrl(b.id)} alt="" draggable={false} />
                     <span className="hk">{b.hotkey}</span>

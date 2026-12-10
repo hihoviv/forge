@@ -29,12 +29,17 @@ const KEYS: [string, string][] = [
   ['Esc', 'Cancel / close'],
 ];
 
-export function HelpOverlay({ onClose }: { onClose: () => void }) {
+export function HelpOverlay({ onClose, onTutorial }: { onClose: () => void; onTutorial?: () => void }) {
   return (
     <div className="modal-bg" onClick={onClose}>
       <div className="modal panel" onClick={(e) => e.stopPropagation()}>
         <div className="panel-head">
           <div className="title">Controls & Shortcuts</div>
+          {onTutorial && (
+            <button className="btn small" onClick={onTutorial} title="Walk through the basics step by step in this factory">
+              ▶ Start tutorial
+            </button>
+          )}
           <button className="x" onClick={onClose}>✕</button>
         </div>
         <div className="help-grid">

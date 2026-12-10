@@ -47,6 +47,8 @@ export interface SaveFile {
   stats: ReturnType<World['stats']['serialize']>;
   milestones: string[];
   builtTotal: Record<string, number>;
+  /** interface state that belongs to this factory (optional; older saves lack it) */
+  ui?: { tutorialStep?: number };
   research?: { done: string[]; active: string | null; delivered: Record<string, number> };
   market?: Record<string, number>;
   contracts?: import('./contracts').ContractState;

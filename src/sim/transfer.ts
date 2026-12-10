@@ -1,4 +1,4 @@
-import { DX, DY, opposite, type Dir, type Entity } from '../core/types';
+import { DIR_NAMES, DX, DY, opposite, type Dir, type Entity } from '../core/types';
 import { BUILDING } from '../data/buildings';
 import { ITEM } from '../data/items';
 import { RECIPE, recipesFor } from '../data/recipes';
@@ -184,4 +184,24 @@ export function pushToTile(w: World, item: string, fx: number, fy: number, dir: 
   if (sp) return sp.dir === dir && splitterAccept(w, e, item, simulate);
   if (w.tunnels.has(e)) return tunnelAccept(w, e, item, dir, overflow, simulate);
   return insertViaPort(w, e, item, fx, fy, dir, simulate);
+}
+
+/**
+ * Why a belt at (x,y) moving `dir` cannot hand items to the building in front of it, or null if it can
+ * (or if what is in front is not a building: open ground, another belt, an arm).
+ */
+export function feedProblem(w: World, x: number, y: number, dir: Dir): string | null {
+  const tx = x + DX[dir], ty = y + DY[dir];
+  if (!w.inBounds(tx, ty)) return null;
+  const e = w.entityAt(tx, ty);
+  if (!e || w.belts.has(e) || w.inserters.has(e) || w.tunnels.has(e)) return null;
+  const t = w.tf.get(e)!;
+  const def = BUILDING[t.kind];
+  if (w.splitters.has(e)) return w.splitters.get(e)!.dir === dir ? null : `${def.name} only takes items entering from its back`;
+  if (def.acceptsAnySide) return null;
+  const back = opposite(dir);
+  if (t.inPorts.some((p) => p.x === tx && p.y === ty && p.dir === back)) return null;
+  if (!t.inPorts.length) return `${def.name} has no inputs — items cannot enter it`;
+  const sides = [...new Set(t.inPorts.map((p) => DIR_NAMES[p.dir]))].join(' / ');
+  return `Not an input: ${def.name} only accepts at the orange arrows (${sides} side)`;
 }

@@ -8,6 +8,7 @@ import { Inspector } from './Inspector';
 import { StatsPanel } from './StatsPanel';
 import { Minimap } from './Minimap';
 import { Objectives } from './Objectives';
+import { Tutorial } from './Tutorial';
 import { Toasts, NotesPanel } from './Notifications';
 import { HelpOverlay } from './Help';
 import { ResearchPanel } from './Research';
@@ -63,11 +64,11 @@ export function GameView({ game, onExit }: { game: Game; onExit: () => void }) {
       {ready && (
         <>
           <TopBar game={game} panel={panel} toggle={toggle} onExit={onExit} />
-          <Objectives game={game} />
+          {game.tutorial ? <Tutorial game={game} /> : <Objectives game={game} />}
           <ScenarioHud game={game} onExit={onExit} />
           {panel === 'stats' && <StatsPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'notes' && <NotesPanel game={game} onClose={() => setPanel(null)} />}
-          {panel === 'help' && <HelpOverlay onClose={() => setPanel(null)} />}
+          {panel === 'help' && <HelpOverlay onClose={() => setPanel(null)} onTutorial={() => { setPanel(null); game.startTutorial(); }} />}
           {panel === 'contracts' && <ContractsPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'research' && <ResearchPanel game={game} onClose={() => setPanel(null)} />}
           <Inspector game={game} />

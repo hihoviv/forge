@@ -35,6 +35,8 @@ export interface PreviewSpec {
   demolish: Entity[];
   /** copy-tool selection rectangle */
   copy?: { x0: number; y0: number; x1: number; y1: number } | null;
+  /** pulsing tutorial target */
+  marker?: { x: number; y: number; w: number; h: number } | null;
   selected: Entity;
   showPorts: boolean;
 }
@@ -559,6 +561,15 @@ export class GameRenderer {
           const held = w.logicOff.has(m);
           for (let dy = 0; dy < mt.h; dy++) for (let dx = 0; dx < mt.w; dx++) this.tileOv('tile_line', mt.x + dx, mt.y + dy, held ? 0xe5484d : 0xb48cff, 0.75);
         }
+    }
+    if (pv.marker) {
+      const m = pv.marker, a = 0.35 + 0.35 * Math.sin(performance.now() / 260);
+      for (let y = m.y; y < m.y + m.h; y++)
+        for (let x = m.x; x < m.x + m.w; x++)
+          if (w.inBounds(x, y)) {
+            this.tileOv('tile_fill', x, y, 0x5fb4ff, a * 0.5);
+            this.tileOv('tile_line', x, y, 0x9fd2ff, 0.5 + a);
+          }
     }
     if (pv.copy) {
       const c = pv.copy;

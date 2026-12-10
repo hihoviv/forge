@@ -29,12 +29,14 @@ export function App() {
     })();
   }, []);
 
-  const start = useCallback(async (seed: number, mode: GameMode, scenario?: string) => {
+  const start = useCallback(async (seed: number, mode: GameMode, scenario?: string, tutorial = false) => {
     const sc = scenario ? SCENARIO_BY_ID[scenario] : undefined;
     setScreen({ s: 'loading', text: sc ? `Preparing scenario “${sc.name}”` : `Surveying terrain · seed ${seed}` });
     try {
       const world = await createWorld(seed, mode, scenario);
-      setScreen({ s: 'game', game: new Game(world, sc ? `Scenario · ${sc.name}` : `${mode === 'sandbox' ? 'Sandbox' : 'Career'} ${seed}`) });
+      const game = new Game(world, sc ? `Scenario · ${sc.name}` : tutorial ? 'Tutorial factory' : `${mode === 'sandbox' ? 'Sandbox' : 'Career'} ${seed}`);
+      game.wantTutorial = tutorial;
+      setScreen({ s: 'game', game });
     } catch (e) {
       setScreen({ s: 'error', text: String(e) });
     }
@@ -47,7 +49,9 @@ export function App() {
       if (!save) throw new Error('Save not found');
       const world = await loadWorld(save);
       // keep saving into the player's own slot when they continue from an autosave
-      setScreen({ s: 'game', game: new Game(world, name.endsWith(AUTOSAVE_SUFFIX) ? name.slice(0, -AUTOSAVE_SUFFIX.length) : name) });
+      const game = new Game(world, name.endsWith(AUTOSAVE_SUFFIX) ? name.slice(0, -AUTOSAVE_SUFFIX.length) : name);
+      if (save.ui?.tutorialStep !== undefined) game.wantTutorial = save.ui.tutorialStep;
+      setScreen({ s: 'game', game });
     } catch (e) {
       setScreen({ s: 'error', text: String(e) });
     }

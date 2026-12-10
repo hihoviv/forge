@@ -38,6 +38,10 @@ Known Phase 1 simplifications (honest):
 - ✅ Contracts: 3 rotating offers sized to the factory, ≤2 active, terminal deliveries count first, premium reward or 50% partial pay on expiry
 - ✅ Running costs: drills, furnaces, presses, assemblers and generators charge ¢/min in proportion to measured utilisation (idle = free); shown in Finance, inspector and tooltips (~8% of a basic cell's revenue)
 
+## Onboarding & saves ✅
+- ✅ Guided 10-step tutorial (title screen, or ▶ in Help): each step completes from real game state; glows the right buttons, marks target tiles on the map with "Show me"; docks above open windows; progress is kept in saves
+- ✅ Saves: save-as panel, autosave every 2/5/10 min into a separate "(autosave)" slot, export/import `.forge.json` files, Continue on the title screen, save & exit, unsaved marker and leave-page warning
+
 ## Phase 4 — Automation & management 🟡
 - ✅ Blueprints: copy a rectangle of buildings with recipes, filters, arm limits, sensor conditions and on/off state; paste with live ghost preview and cost, rotate in 90° steps, one undo step; tests cover every rotation producing correctly
 - ✅ Machine on/off switch (undoable, saved; switched-off machines draw no fuel or power)

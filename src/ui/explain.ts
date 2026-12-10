@@ -1,4 +1,7 @@
-import type { Entity } from '../core/types';
+import { feedProblem } from '../sim/transfer';
+import { fmtNum } from './format';
+import { BELT_SPACING } from '../sim/constants';
+import type { Dir, Entity } from '../core/types';
 import { DIR_NAMES } from '../core/types';
 import { BUILDING } from '../data/buildings';
 import { itemName } from '../data/items';
@@ -163,8 +166,12 @@ export function explain(w: World, e: Entity): Explanation {
   }
   const b = w.belts.get(e);
   if (b) {
-    if (b.blocked > 30) return { label: 'Backed up', tone: 'bad', detail: 'Items reach the end of this belt and cannot move on. Check what it feeds.' };
-    if (b.moved > 0) return { label: 'Flowing', tone: 'good', detail: `${b.moved} items/s passed in the last second (max 7.5).` };
+    if (b.blocked > 30) {
+      const t = w.tf.get(e)!;
+      const why = feedProblem(w, t.x, t.y, t.rot as Dir);
+      return { label: 'Backed up', tone: 'bad', detail: why ? `${why}. Re-drag the last belt so it points into an orange input arrow.` : 'Items reach the end of this belt and cannot move on. Check what it feeds — it may be full or not use these items.' };
+    }
+    if (b.moved > 0) return { label: 'Flowing', tone: 'good', detail: `${b.moved} items/s passed in the last second (max ${fmtNum(b.speed / BELT_SPACING)}).` };
     return { label: b.items.length ? 'Stationary' : 'Empty', tone: 'idle', detail: '' };
   }
   if (w.sellers.has(e)) return { label: 'Accepting freight', tone: 'good', detail: 'Belts delivering into any side are sold at market prices.' };

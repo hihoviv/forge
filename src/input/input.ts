@@ -117,8 +117,8 @@ export class Input {
     }
     if (e.button !== 0) return;
     if (this.dragStart && g.hover && g.tool.type === 'build') {
-      const path = g.beltPath(this.dragStart, g.hover);
       const kind = g.tool.type === 'build' ? g.tool.kind : 'belt';
+      const path = g.linePath(kind, this.dragStart, g.hover);
       g.history.begin();
       let built = 0, failed = '';
       for (const s of path) {

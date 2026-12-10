@@ -4,12 +4,14 @@ import { BUILDING, isBeltKind, isLineKind } from '../data/buildings';
 import { MILESTONES } from '../data/milestones';
 import { AUTOSAVE_SUFFIX, exportSave, writeSave } from '../persistence/saves';
 import { getAutosaveMinutes } from '../ui/settings';
+import { TUTORIAL, TUTORIAL_DONE_KEY, type TutorialState } from './tutorial';
 import { History } from '../sim/commands';
 import { SPEEDS } from '../sim/constants';
 import { footprint } from '../sim/geometry';
 import { serializeWorld } from '../sim/serialize';
 import { Simulation } from '../sim/simulation';
 import { AudioEngine } from '../audio/audio';
+import { feedProblem } from '../sim/transfer';
 import { blueprintPlacements, captureBlueprint, pasteBlueprint, rotateBlueprint, type Blueprint } from '../sim/blueprint';
 import type { World } from '../sim/world';
 import { buildAtlas, GameRenderer, type Ghost, type OverlayMode } from '../render/renderer';
@@ -34,6 +36,8 @@ export interface PlacementInfo {
   count: number;
   trees: number;
   leveled: number;
+  /** placement is allowed but will not work as the player probably intends */
+  warn?: string;
 }
 
 /**
@@ -77,6 +81,8 @@ export class Game {
   private unsub: () => void;
   private destroyed = false;
   readonly audio = new AudioEngine();
+  /** guided tutorial progress, null when not running */
+  tutorial: TutorialState | null = null;
   /** last copied blueprint (paste tool) */
   blueprint: Blueprint | null = null;
   /** the player dismissed the scenario result dialog */
@@ -146,6 +152,12 @@ export class Game {
     window.addEventListener('pointerdown', this.unlockAudio);
     window.addEventListener('keydown', this.unlockAudio);
     this.lastRevenue = this.world.stats.revenueTotal;
+    if (this.wantTutorial !== false) {
+      const step = this.wantTutorial === true ? 0 : this.wantTutorial;
+      this.wantTutorial = false;
+      this.startTutorial();
+      this.tutorial!.step = Math.min(step, TUTORIAL.length - 1);
+    }
     // debugging / automated browser testing hook (development builds only)
     if (import.meta.env.DEV) (window as unknown as { __forge: Game }).__forge = this;
     this.bump();
@@ -190,6 +202,7 @@ export class Game {
     this.uiTimer += dtMs;
     if (this.uiTimer > 200) {
       this.uiTimer = 0;
+      this.tutorialTick();
       this.bump();
     }
   }
@@ -323,11 +336,43 @@ export class Game {
     this.renderer.camera.centerOnTile(x, y);
   }
 
+  // ------------------------------------------------------------------ tutorial
+  /** start the tutorial once the view is mounted (set by the menu) */
+  wantTutorial: boolean | number = false;
+  startTutorial(): void {
+    const c = this.renderer?.camera;
+    this.tutorial = { step: 0, focus: null, camMoved: false, cam0: { x: c?.x ?? 0, y: c?.y ?? 0, zoom: c?.zoom ?? 1 } };
+    this.bump();
+  }
+  endTutorial(completed: boolean): void {
+    this.tutorial = null;
+    if (completed) localStorage.setItem(TUTORIAL_DONE_KEY, '1');
+    this.bump();
+  }
+  nextTutorialStep(): void {
+    const t = this.tutorial;
+    if (!t) return;
+    if (t.step >= TUTORIAL.length - 1) return this.endTutorial(true);
+    t.step++;
+    this.audio.play('research');
+    this.bump();
+  }
+  private tutorialTick(): void {
+    const t = this.tutorial;
+    if (!t || !this.renderer) return;
+    const c = this.renderer.camera;
+    if (!t.camMoved && (Math.hypot(c.x - t.cam0.x, c.y - t.cam0.y) > 120 || Math.abs(c.zoom / t.cam0.zoom - 1) > 0.25)) t.camMoved = true;
+    // completing a later step first (e.g. selling before opening stats) skips ahead naturally, one step per tick
+    const step = TUTORIAL[t.step];
+    t.focus = step.focus?.(this) ?? null;
+    if (!step.manual && step.check(this)) this.nextTutorialStep();
+  }
+
   async save(name = this.saveName): Promise<void> {
     name = name.trim() || this.saveName;
     const t0 = performance.now();
     try {
-      await writeSave(serializeWorld(this.world, name));
+      await writeSave(this.serialize(name));
     } catch (e) {
       this.notify('warn', `Save failed: ${e instanceof Error ? e.message : String(e)}`);
       return;
@@ -344,15 +389,20 @@ export class Game {
     if (this.destroyed || (!force && (!min || !this.unsaved || Date.now() - Math.max(this.lastAutosave, this.lastSaved) < min * 60_000))) return;
     if (this.world.tick < 600) return; // nothing worth keeping in the first 10 seconds
     try {
-      await writeSave(serializeWorld(this.world, this.saveName + AUTOSAVE_SUFFIX));
+      await writeSave(this.serialize(this.saveName + AUTOSAVE_SUFFIX));
       this.lastAutosave = Date.now();
       this.bump();
     } catch {
       /* storage full or unavailable: the manual save will report it */
     }
   }
+  private serialize(name: string) {
+    const s = serializeWorld(this.world, name);
+    if (this.tutorial) s.ui = { tutorialStep: this.tutorial.step };
+    return s;
+  }
   exportFile(): void {
-    exportSave(serializeWorld(this.world, this.saveName));
+    exportSave(this.serialize(this.saveName));
     this.notify('good', `Exported “${this.saveName}” as a file`);
   }
 
@@ -363,12 +413,37 @@ export class Game {
     return [x - Math.floor((w - 1) / 2), y - Math.floor((h - 1) / 2)];
   }
 
+  /** A dragged belt/pipe line. For belts, dragging onto a machine means "feed it", so the trailing tiles the machine occupies are dropped. */
+  linePath(kind: string, a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number; dir: Dir }[] {
+    const w = this.world;
+    const trim = (path: { x: number; y: number; dir: Dir }[]) => {
+      let trimmed = false;
+      while (isBeltKind(kind) && path.length > 1) {
+        const last = path[path.length - 1], ex = w.entityAt(last.x, last.y);
+        if (!ex || w.belts.has(ex) || w.tunnels.has(ex)) break;
+        path.pop();
+        trimmed = true;
+      }
+      return trimmed;
+    };
+    const path = this.beltPath(a, b);
+    if (!trim(path)) return path;
+    // ended on a machine: if the default L shape meets it away from an input, try the other corner
+    const end = path[path.length - 1];
+    if (!feedProblem(w, end.x, end.y, end.dir)) return path;
+    const alt = this.beltPath(a, b, !(Math.abs(b.x - a.x) >= Math.abs(b.y - a.y)));
+    trim(alt);
+    const e2 = alt[alt.length - 1];
+    const clear = alt.every((p) => !w.entityAt(p.x, p.y) || w.belts.has(w.entityAt(p.x, p.y)));
+    return clear && !feedProblem(w, e2.x, e2.y, e2.dir) ? alt : path;
+  }
+
   /** L-shaped belt path from a to b: travel along the longer axis first. */
-  beltPath(a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number; dir: Dir }[] {
+  beltPath(a: { x: number; y: number }, b: { x: number; y: number }, xFirst?: boolean): { x: number; y: number; dir: Dir }[] {
     const dx = b.x - a.x, dy = b.y - a.y;
     if (dx === 0 && dy === 0) return [{ x: a.x, y: a.y, dir: this.rot }];
     const out: { x: number; y: number; dir: Dir }[] = [];
-    const xFirst = Math.abs(dx) >= Math.abs(dy);
+    xFirst ??= Math.abs(dx) >= Math.abs(dy);
     const dirX: Dir = dx >= 0 ? 0 : 2, dirY: Dir = dy >= 0 ? 1 : 3;
     let x = a.x, y = a.y;
     const legs: [Dir, number][] = xFirst ? [[dirX, Math.abs(dx)], [dirY, Math.abs(dy)]] : [[dirY, Math.abs(dy)], [dirX, Math.abs(dx)]];
@@ -391,6 +466,7 @@ export class Game {
     pv.ghosts = [];
     pv.demolish = [];
     pv.copy = null;
+    pv.marker = this.tutorial?.focus ?? null;
     pv.selected = this.selected;
     pv.showPorts = false;
     this.placement = null;
@@ -399,7 +475,7 @@ export class Game {
       if (isLineKind(tool.kind)) {
         const kind = tool.kind;
         const belt = isBeltKind(kind);
-        const path = this.input.dragStart ? this.beltPath(this.input.dragStart, this.hover) : [{ ...this.hover, dir: this.rot }];
+        const path = this.input.dragStart ? this.linePath(kind, this.input.dragStart, this.hover) : [{ ...this.hover, dir: this.rot }];
         let cost = 0, count = 0, trees = 0, reason = '';
         const ghosts: Ghost[] = [];
         for (const p of path) {
@@ -432,7 +508,9 @@ export class Game {
           ghosts.push({ kind, x: p.x, y: p.y, rot: p.dir, ok });
         }
         pv.ghosts = ghosts;
-        this.placement = { cost, ok: count > 0 || ghosts.every((g) => g.ok), reason, count, trees, leveled: 0 };
+        const end = path[path.length - 1];
+        const warn = belt && end ? feedProblem(w, end.x, end.y, end.dir) ?? undefined : undefined;
+        this.placement = { cost, ok: count > 0 || ghosts.every((g) => g.ok), reason, count, trees, leveled: 0, warn };
       } else {
         const [x, y] = this.originFor(tool.kind, this.hover.x, this.hover.y, this.rot);
         const chk = w.checkPlacement(tool.kind, x, y, this.rot);

@@ -67,13 +67,13 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
         <button className={overlay === 'status' ? 'on' : ''} onClick={() => game.setOverlay('status')} title="Machine status overlay (O)">◉<span className="lbl"> Status</span></button>
         <button className={overlay === 'power' ? 'on' : ''} onClick={() => game.setOverlay('power')} title="Power grid overlay (G): pole coverage & connections">⚡<span className="lbl"> Power</span></button>
         <button className={overlay === 'heat' ? 'on' : ''} onClick={() => game.setOverlay('heat')} title="Utilisation heatmap: machines and belts coloured by how busy they were over the last minute (blue idle → red saturated)">▦<span className="lbl"> Heat</span></button>
-        <button className={panel === 'stats' ? 'on' : ''} onClick={() => toggle('stats')} title="Production statistics (P)">▤<span className="lbl"> Stats</span></button>
+        <button data-panel="stats" className={panel === 'stats' ? 'on' : ''} onClick={() => toggle('stats')} title="Production statistics (P)">▤<span className="lbl"> Stats</span></button>
         {game.world.mode === 'career' && (
           <button className={panel === 'contracts' ? 'on' : ''} onClick={() => toggle('contracts')} title="Contracts (C)">
             ✎<span className="lbl"> Contracts</span>{game.world.contracts.active.length ? ` ${game.world.contracts.active.length}` : ''}
           </button>
         )}
-        <button className={panel === 'research' ? 'on' : ''} onClick={() => toggle('research')} title="Research (T)">
+        <button data-panel="research" className={panel === 'research' ? 'on' : ''} onClick={() => toggle('research')} title="Research (T)">
           ⚗ {researchLabel(game)}
         </button>
       </div>
