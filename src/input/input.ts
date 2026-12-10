@@ -78,6 +78,7 @@ export class Input {
     const chk = g.world.checkPlacement(kind, ox, oy, g.rot);
     if (!chk.ok) {
       g.notify('warn', chk.reason);
+      g.audio.play('error');
       return;
     }
     g.history.build(kind, ox, oy, g.rot);

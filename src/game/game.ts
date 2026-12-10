@@ -8,6 +8,7 @@ import { SPEEDS } from '../sim/constants';
 import { footprint } from '../sim/geometry';
 import { serializeWorld } from '../sim/serialize';
 import { Simulation } from '../sim/simulation';
+import { AudioEngine } from '../audio/audio';
 import type { World } from '../sim/world';
 import { buildAtlas, GameRenderer, type Ghost, type OverlayMode } from '../render/renderer';
 import { Input } from '../input/input';
@@ -58,13 +59,24 @@ export class Game {
   lastSaved = 0;
   private unsub: () => void;
   private destroyed = false;
+  readonly audio = new AudioEngine();
+  private audioTimer = 0;
+  private lastRevenue = 0;
+  private unlockAudio = () => this.audio.unlock();
 
   constructor(readonly world: World, saveName: string) {
     this.sim = new Simulation(world);
     this.history = new History(world);
     this.saveName = saveName;
     this.unsub = world.on((ev) => {
-      if (ev.type === 'notify') this.notify(ev.level, ev.text, ev.x, ev.y);
+      if (ev.type === 'notify') {
+        this.notify(ev.level, ev.text, ev.x, ev.y);
+        if (ev.level === 'warn') this.audio.play('warn');
+      }
+      if (ev.type === 'built') this.audio.play(world.belts.has(ev.e) ? 'belt' : 'place', ev.e && world.tf.get(ev.e) ? Math.sqrt(world.tf.get(ev.e)!.w * world.tf.get(ev.e)!.h) / 2 : 1);
+      if (ev.type === 'removed') this.audio.play('demolish', Math.sqrt(ev.w * ev.h) / 2);
+      if (ev.type === 'milestone') this.audio.play('milestone');
+      if (ev.type === 'research' && ev.done) this.audio.play('research');
       if (ev.type === 'removed' && ev.e === this.selected) this.selected = 0;
       if (ev.type === 'milestone') this.bump();
     });
@@ -104,6 +116,10 @@ export class Game {
     this.renderer = new GameRenderer(app, buildAtlas(), this.world, this.sim);
     this.input = new Input(this, app.canvas as HTMLCanvasElement);
     app.ticker.add((tk) => this.frame(tk.deltaMS));
+    // browsers only allow audio after a user gesture
+    window.addEventListener('pointerdown', this.unlockAudio);
+    window.addEventListener('keydown', this.unlockAudio);
+    this.lastRevenue = this.world.stats.revenueTotal;
     // debugging / automated browser testing hook (development builds only)
     if (import.meta.env.DEV) (window as unknown as { __forge: Game }).__forge = this;
     this.bump();
@@ -112,6 +128,9 @@ export class Game {
   destroy(): void {
     this.destroyed = true;
     this.unsub();
+    window.removeEventListener('pointerdown', this.unlockAudio);
+    window.removeEventListener('keydown', this.unlockAudio);
+    this.audio.destroy();
     this.input?.destroy();
     this.renderer?.destroy();
     this.app?.destroy(true, { children: true });
@@ -132,6 +151,14 @@ export class Game {
     this.sim.update(dtMs);
     this.updatePreview();
     this.renderer.frame(dtMs);
+    this.audioTimer += dtMs;
+    if (this.audioTimer > 250) {
+      this.audioTimer = 0;
+      this.audio.setAmbient(this.renderer.ambientLevels());
+      const rev = this.world.stats.revenueTotal;
+      if (rev > this.lastRevenue + 0.5 && this.sim.speed > 0) this.audio.play('sale');
+      this.lastRevenue = rev;
+    }
     this.uiTimer += dtMs;
     if (this.uiTimer > 200) {
       this.uiTimer = 0;

@@ -273,3 +273,4 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .contract img { width: 2.4rem; height: 2.4rem; }
 .contract .c-main { flex: 1; min-width: 0; font-size: 0.85rem; }
 .contract .btn { font-size: 0.78rem; padding: 0.35rem 0.6rem; white-space: nowrap; }
+.range { width: 100%; accent-color: var(--orange); }

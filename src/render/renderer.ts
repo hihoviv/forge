@@ -413,6 +413,23 @@ export class GameRenderer {
     }
   }
 
+  /** How much running machinery / moving belts / loaded generators are on screen (0..1 each), for ambient audio. */
+  ambientLevels(): { machines: number; belts: number; power: number; night: number; zoom: number } {
+    const w = this.world;
+    let machines = 0, belts = 0, power = 0;
+    for (const v of this.views.values()) {
+      if (!v.visible) continue;
+      const e = v.e;
+      const c = w.crafters.get(e);
+      if (c?.status === 'working') machines++;
+      else if (w.drills.get(e)?.status === 'working') machines++;
+      const g = w.generators.get(e);
+      if (g) power += g.loadKW / 900;
+    }
+    for (const [e, s] of this.belts) if (s.visible && (w.belts.get(e)?.moved ?? 0) > 0) belts++;
+    return { machines: Math.min(1, machines / 8), belts: Math.min(1, belts / 40), power: Math.min(1, power / 2), night: 1 - this.daylight, zoom: this.camera.zoom };
+  }
+
   /** screen position of a pole's wire attachment point */
   private wirePoint(e: Entity): [number, number] {
     const t = this.world.tf.get(e)!;

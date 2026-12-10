@@ -21,7 +21,6 @@ Status key: ✅ done · 🟡 partial · ⬜ not started
 
 Known Phase 1 simplifications (honest):
 - Drills, furnaces and presses stay burner/fuel-free of the grid; only Assembly Plants are electric so far
-- No audio yet
 - Belts are single-lane
 
 ## Phase 2 — Logistics & power 🟡
@@ -35,7 +34,7 @@ Known Phase 1 simplifications (honest):
 ## Phase 3 — Economy & research 🟡
 - ✅ Research tree (10 projects, 5 tiers): credits + sample items delivered to R&D Labs; unlocks buildings, recipes, +25% mining, +20% crafting; locked cards in the toolbar open the tree
 - ✅ Dynamic market: each unit sold depresses that item's price (0.04%/unit, floor 35%), recovery τ = 150 s; Market tab; realised price per product
-- ⬜ Contracts (timed delivery orders)
+- ✅ Contracts: 3 rotating offers sized to the factory, ≤2 active, terminal deliveries count first, premium reward or 50% partial pay on expiry
 - ⬜ Maintenance and running costs
 
 ## Phase 4 — Automation & management ⬜
@@ -44,7 +43,7 @@ Known Phase 1 simplifications (honest):
 
 ## Phase 5 — Analytics & polish ⬜
 - ⬜ Sankey flow view, heatmaps
-- ⬜ Audio (procedural SFX + ambient)
+- ✅ Audio: fully procedural WebAudio — construction/demolition/sale/milestone/research/warning SFX, ambient machine hum, belt rattle, generator rumble, wind and night insects driven by what is on screen; volume setting
 
 ## Phase 6 — Modes & scale ⬜
 - ⬜ Scenarios, challenge mode, 150+ recipes, large-map performance work

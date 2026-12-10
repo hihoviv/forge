@@ -111,6 +111,22 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
                   </button>
                 ))}
               </div>
+              <div className="label">
+                Sound volume <span className="mono">{Math.round(game.audio.volume * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                className="range"
+                min={0}
+                max={100}
+                value={Math.round(game.audio.volume * 100)}
+                onChange={(e) => {
+                  game.audio.unlock();
+                  game.audio.setVolume(Number(e.target.value) / 100);
+                  game.audio.play('click');
+                  game.bump();
+                }}
+              />
               <div className="label">Performance overlay</div>
               <button className="btn wide" onClick={() => { game.showPerf = !game.showPerf; game.bump(); }}>{game.showPerf ? 'Hide' : 'Show'} (F3)</button>
               <div className="label">Session</div>
