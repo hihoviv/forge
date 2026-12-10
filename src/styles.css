@@ -66,11 +66,11 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .loader::after { content: ''; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, var(--orange), transparent); animation: load 1.1s infinite ease-in-out; }
 @keyframes load { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
 .error { color: var(--red); max-width: 600px; text-align: center; }
-.menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 30% 40%, #1a2028 0%, var(--bg) 65%); }
-.menu-art { position: absolute; left: 6%; top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: repeat(2, 150px); gap: 0.5rem; opacity: 0.9; }
+.menu { position: fixed; inset: 0; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 1.5rem 0; background: radial-gradient(ellipse at 30% 40%, #1a2028 0%, var(--bg) 65%); }
+.menu-art { position: fixed; left: 6%; top: 50%; transform: translateY(-50%); display: grid; grid-template-columns: repeat(2, 150px); gap: 0.5rem; opacity: 0.9; }
 .menu-art img { width: 150px; height: 150px; animation: rise 0.8s both cubic-bezier(0.2, 0.9, 0.3, 1.2); filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.5)); }
 @keyframes rise { from { opacity: 0; transform: translateY(20px) scale(0.9); } }
-.menu-card { width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 2rem; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 0.8rem; position: relative; z-index: 2; margin-left: 20vw; }
+.menu-card { width: 440px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 2rem; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 0.8rem; position: relative; z-index: 2; margin: auto 0 auto 20vw; }
 .tagline { color: var(--muted); text-align: center; margin-top: -0.6rem; letter-spacing: 0.1em; font-size: 0.8rem; text-transform: uppercase; }
 .menu-section { display: flex; flex-direction: column; }
 .save-list { display: flex; flex-direction: column; gap: 0.3rem; max-height: 220px; overflow: auto; }
