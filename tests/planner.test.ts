@@ -55,3 +55,19 @@ describe('production planner', () => {
     expect(p2.powerKW).toBeCloseTo(plan.powerKW * 2, 6);
   });
 });
+
+describe('planner economics', () => {
+  it('every product repays its build cost at base prices', async () => {
+    const { planEconomics } = await import('../src/sim/planner');
+    const { ITEMS } = await import('../src/data/items');
+    const w = flatWorld(16, 'career');
+    for (const i of ITEMS) {
+      if (i.fluid) continue;
+      const p = makePlan(w, i.id, 60);
+      if (!p.steps.length) continue;
+      const e = planEconomics(w, p, i.id, 60);
+      expect(e.buildCost, i.id).toBeGreaterThan(0);
+      expect(e.payback, i.id).toBeLessThan(120);
+    }
+  });
+});

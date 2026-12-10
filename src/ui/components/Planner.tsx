@@ -3,19 +3,20 @@ import type { Game } from '../../game/game';
 import { BUILDING } from '../../data/buildings';
 import { ITEM, ITEMS, itemName } from '../../data/items';
 import { RECIPE } from '../../data/recipes';
-import { makePlan, recipesMaking } from '../../sim/planner';
+import { makePlan, planEconomics, recipesMaking } from '../../sim/planner';
 import { itemIconUrl } from '../icons';
-import { fmtNum } from '../format';
+import { fmtCredits, fmtNum } from '../format';
 
 const craftable = ITEMS.filter((i) => !i.fluid && i.price > 0);
 
 /** Production planner: machines, raw materials, fuel and power for a target output rate. */
 export function Planner({ game }: { game: Game }) {
   const w = game.world;
-  const [item, setItem] = useState('circuit');
+  const [item, setItem] = useState(() => (recipesMaking(w, 'circuit').some((r) => w.isRecipeUnlocked(r.id)) ? 'circuit' : 'iron_plate'));
   const [rate, setRate] = useState(30);
   const [choice, setChoice] = useState<Record<string, string>>({});
   const plan = useMemo(() => makePlan(w, item, rate, choice), [w, item, rate, choice, w.research.done.size]);
+  const eco = planEconomics(w, plan, item, rate);
   return (
     <div className="pad planner">
       <div className="row gap">
@@ -91,7 +92,19 @@ export function Planner({ game }: { game: Game }) {
           {fmtNum(plan.powerKW)} kW{plan.powerKW > 0 ? ` · ${Math.ceil(plan.generators - 1e-9)} Coal Generator(s)` : ''}
         </span>
       </div>
-      <div className="muted small">Counts assume machines run flat out with current research bonuses. Locked recipes are shown dimmed.</div>
+      {plan.steps.length > 0 && (
+        <div className="kv">
+          <span>Build cost (machines, drills, generators)</span>
+          <span className="mono">{fmtCredits(eco.buildCost)}</span>
+          <span>Selling the output</span>
+          <span className="mono">
+            {fmtCredits(eco.revenue)}/min − {fmtCredits(eco.upkeep)}/min running costs
+          </span>
+          <span>Pays for itself in</span>
+          <span className={'mono ' + (isFinite(eco.payback) ? 'pos' : 'neg')}>{isFinite(eco.payback) ? `${fmtNum(eco.payback)} min` : 'never at current prices'}</span>
+        </div>
+      )}
+      <div className="muted small">Counts assume machines run flat out with current research bonuses. Prices are today's market prices; belts, arms and poles are not included. Locked recipes are shown dimmed.</div>
     </div>
   );
 }

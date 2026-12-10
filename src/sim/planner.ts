@@ -79,3 +79,31 @@ export function makePlan(w: World, item: string, perMin: number, choice: Record<
   // order: final product first, then by depth of appearance (Map keeps insertion order = depth-first)
   return { steps: [...steps.values()], raw, drills, fuel, powerKW, generators: powerKW / GEN_KW, drillRate };
 }
+
+export interface PlanEconomics {
+  /** credits to build every machine, drill and generator (rounded up to whole buildings) */
+  buildCost: number;
+  /** sale value per minute of the target at current market prices */
+  revenue: number;
+  /** running costs per minute at full load */
+  upkeep: number;
+  /** minutes for profit to repay the build cost (Infinity if it never does) */
+  payback: number;
+}
+
+/** Rough economics of a plan: what it costs to build and what selling the output earns. */
+export function planEconomics(w: World, plan: Plan, item: string, perMin: number): PlanEconomics {
+  const B = (id: string) => BUILDINGS.find((b) => b.id === id)!;
+  let buildCost = 0, upkeep = 0;
+  for (const s of plan.steps) {
+    buildCost += Math.ceil(s.machines - 1e-9) * B(s.machine).cost;
+    upkeep += s.machines * (B(s.machine).upkeep ?? 0);
+  }
+  const drills = Object.values(plan.drills).reduce((a, b) => a + b, 0) + plan.fuel / plan.drillRate;
+  const drill = BUILDINGS.find((b) => b.drill)!, gen = BUILDINGS.find((b) => b.generator)!;
+  buildCost += Math.ceil(drills - 1e-9) * drill.cost + Math.ceil(plan.generators - 1e-9) * gen.cost;
+  upkeep += drills * (drill.upkeep ?? 0) + plan.generators * (gen.upkeep ?? 0);
+  const revenue = perMin * w.itemPrice(item);
+  const profit = revenue - upkeep;
+  return { buildCost, revenue, upkeep, payback: profit > 0 ? buildCost / profit : Infinity };
+}
