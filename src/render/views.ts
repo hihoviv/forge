@@ -20,7 +20,7 @@ export interface FrameCtx {
   lights: Container;
 }
 
-const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting' | 'unconnected', 'green' | 'yellow' | 'red' | 'off'> = {
+const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting' | 'unconnected' | 'stocked', 'green' | 'yellow' | 'red' | 'off'> = {
   working: 'green',
   no_recipe: 'yellow',
   starved: 'yellow',
@@ -29,6 +29,8 @@ const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting' | 'unco
   no_source: 'yellow',
   no_fuel: 'red',
   no_power: 'red',
+  off: 'off',
+  stocked: 'green',
   unconnected: 'red',
   blocked: 'red',
   no_target: 'red',

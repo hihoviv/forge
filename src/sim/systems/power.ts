@@ -118,6 +118,7 @@ export function rebuildPower(w: World): void {
 }
 
 function canGenerate(w: World, e: Entity): boolean {
+  if (w.disabled.has(e)) return false;
   const g = w.generators.get(e)!;
   return g.energy > 0 || g.fuelCount > 0;
 }
@@ -136,7 +137,7 @@ export function powerSystem(w: World): void {
     let demand = 0;
     for (const e of n.consumers) {
       const c = w.crafters.get(e)!;
-      if (c.working) demand += BUILDING[w.tf.get(e)!.kind].crafter!.powerKW;
+      if (c.working && !w.disabled.has(e)) demand += BUILDING[w.tf.get(e)!.kind].crafter!.powerKW;
     }
     let capacity = 0;
     for (const e of n.generators) if (canGenerate(w, e)) capacity += BUILDING[w.tf.get(e)!.kind].generator!.maxKW;
@@ -151,13 +152,13 @@ export function powerSystem(w: World): void {
     n.acc.capacity += capacity;
     for (const e of n.consumers) {
       const c = w.crafters.get(e)!;
-      c.power = c.working ? sat : 0;
+      c.power = c.working && !w.disabled.has(e) ? sat : 0;
     }
     // burn fuel for exactly the energy delivered
     for (const e of n.generators) {
       const g = w.generators.get(e)!;
       if (!canGenerate(w, e)) {
-        g.status = 'no_fuel';
+        g.status = w.disabled.has(e) ? 'off' : 'no_fuel';
         g.loadKW = 0;
         continue;
       }

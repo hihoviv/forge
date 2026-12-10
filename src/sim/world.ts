@@ -89,6 +89,8 @@ export class World {
   /** market saturation multiplier per item (1 = base price) */
   market: Record<string, number> = {};
   contracts: ContractState = newContractState();
+  /** machines switched off by the player */
+  disabled = new Set<Entity>();
 
   private listeners: ((e: WorldEvent) => void)[] = [];
 
@@ -281,7 +283,7 @@ export class World {
     }
     if (def.drill) this.drills.set(e, { progress: 0, out: [], cursor: 0, status: 'working', mined: 0, util: newUtil() });
     if (def.storage) this.storages.set(e, { items: {} });
-    if (def.inserter) this.inserters.set(e, { dir: rot, arm: 0, held: null, state: 'to_pick', status: 'waiting', moved: 0 });
+    if (def.inserter) this.inserters.set(e, { dir: rot, arm: 0, held: null, state: 'to_pick', status: 'waiting', moved: 0, filter: null, limit: null });
     if (def.seller) this.sellers.set(e, { sold: {}, revenue: 0 });
     // neighbours' belt shapes may change
     this.topologyDirty = true;
@@ -368,6 +370,7 @@ export class World {
       }
     }
     const { kind, x, y, w, h } = t;
+    this.disabled.delete(e);
     this.reg.destroy(e);
     this.topologyDirty = true;
     this.powerDirty = true;
@@ -500,6 +503,13 @@ export class World {
     const tu = this.tunnels.get(e)!;
     const a = this.tf.get(e)!, b = this.tf.get(tu.partner);
     return b ? Math.abs(a.x - b.x) + Math.abs(a.y - b.y) : 0;
+  }
+
+  setEnabled(e: Entity, on: boolean): void {
+    if (on === !this.disabled.has(e)) return;
+    if (on) this.disabled.delete(e);
+    else this.disabled.add(e);
+    this.emit({ type: 'changed', e });
   }
 
   setFilter(e: Entity, item: string | null): void {

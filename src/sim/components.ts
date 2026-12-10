@@ -33,7 +33,7 @@ export interface BeltC {
   blocked: number;
 }
 
-export type MachineStatus = 'working' | 'no_recipe' | 'starved' | 'no_fuel' | 'no_power' | 'blocked' | 'depleted' | 'idle';
+export type MachineStatus = 'working' | 'no_recipe' | 'starved' | 'no_fuel' | 'no_power' | 'blocked' | 'depleted' | 'idle' | 'off';
 
 export interface UtilTracker {
   acc: number;
@@ -86,8 +86,12 @@ export interface InserterC {
   arm: number;
   held: string | null;
   state: InserterState;
-  status: 'working' | 'no_source' | 'no_target' | 'waiting';
+  status: 'working' | 'no_source' | 'no_target' | 'waiting' | 'stocked' | 'off';
   moved: number;
+  /** only move this item (null = anything) */
+  filter: string | null;
+  /** stop delivering once the target holds this many of the item (null = no limit) */
+  limit: number | null;
 }
 
 export interface SellerC {
@@ -104,7 +108,7 @@ export interface GeneratorC {
   energy: number;
   /** kW delivered this tick */
   loadKW: number;
-  status: 'working' | 'idle' | 'no_fuel' | 'unconnected';
+  status: 'working' | 'idle' | 'no_fuel' | 'unconnected' | 'off';
   /** total energy supplied, joules */
   supplied: number;
   util: UtilTracker;

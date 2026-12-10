@@ -37,8 +37,10 @@ Known Phase 1 simplifications (honest):
 - ✅ Contracts: 3 rotating offers sized to the factory, ≤2 active, terminal deliveries count first, premium reward or 50% partial pay on expiry
 - ⬜ Maintenance and running costs
 
-## Phase 4 — Automation & management ⬜
-- ⬜ PLC / logic network, sensors, filters
+## Phase 4 — Automation & management 🟡
+- ✅ Machine on/off switch (undoable, saved; switched-off machines draw no fuel or power)
+- ✅ Smart Robotic Arms: item filter + stock limit (keeps a target topped up to N)
+- ⬜ PLC / logic network, sensors
 - ⬜ Workers, shifts, management layer
 
 ## Phase 5 — Analytics & polish ⬜

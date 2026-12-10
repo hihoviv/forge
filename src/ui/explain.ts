@@ -19,6 +19,7 @@ export function explain(w: World, e: Entity): Explanation {
   const t = w.tf.get(e);
   if (!t) return { label: 'Removed', tone: 'idle', detail: '' };
   const def = BUILDING[t.kind];
+  if (w.disabled.has(e)) return { label: 'Switched off', tone: 'idle', detail: 'Turned off by you. It keeps its contents and draws no power or fuel. Use “Turn on” to resume.' };
   const c = w.crafters.get(e);
   if (c) {
     const r = c.recipe ? RECIPE[c.recipe] : null;
@@ -113,6 +114,8 @@ export function explain(w: World, e: Entity): Explanation {
     switch (ins.status) {
       case 'working':
         return { label: 'Working', tone: 'good', detail: ins.held ? `Carrying ${itemName(ins.held)}.` : 'Returning to pick up.' };
+      case 'stocked':
+        return { label: 'Target stocked', tone: 'good', detail: `The target already holds ${ins.limit} or more of the filtered item — waiting until it uses some.` };
       case 'no_source':
         return { label: 'Nothing to pick', tone: 'warn', detail: 'The tile behind the arm (orange) has no items to take.' };
       case 'no_target':

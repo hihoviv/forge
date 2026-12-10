@@ -23,6 +23,10 @@ export function utilisation(u: UtilTracker): number {
 
 export function drillSystem(w: World): void {
   for (const [e, d] of w.drills.entries()) {
+    if (w.disabled.has(e)) {
+      d.status = 'off';
+      continue;
+    }
     const t = w.tf.get(e)!;
     const def = BUILDING[t.kind].drill!;
     if (d.out.length >= def.outCap) {
@@ -65,6 +69,10 @@ export function drillSystem(w: World): void {
 
 export function crafterSystem(w: World): void {
   for (const [e, c] of w.crafters.entries()) {
+    if (w.disabled.has(e)) {
+      c.status = 'off';
+      continue;
+    }
     const def = BUILDING[w.tf.get(e)!.kind].crafter!;
     const recipe = c.recipe ? RECIPE[c.recipe] : null;
     if (!recipe) {

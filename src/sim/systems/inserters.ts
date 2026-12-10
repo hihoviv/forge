@@ -49,6 +49,20 @@ function take(w: World, e: Entity, item: string): boolean {
   return false;
 }
 
+/** How many of `item` an entity currently holds (for stock limits). */
+export function holding(w: World, e: Entity, item: string): number {
+  if (!e) return 0;
+  const c = w.crafters.get(e);
+  if (c) return (c.inputs[item] ?? 0) + (c.fuelItem === item ? c.fuelCount : 0);
+  const s = w.storages.get(e);
+  if (s) return s.items[item] ?? 0;
+  const b = w.belts.get(e);
+  if (b) return b.items.filter((x) => x === item).length;
+  const g = w.generators.get(e);
+  if (g) return g.fuelItem === item ? g.fuelCount : 0;
+  return 0;
+}
+
 function drop(w: World, e: Entity, item: string, simulate: boolean): boolean {
   if (!e || w.inserters.has(e)) return false;
   const b = w.belts.get(e);
@@ -58,6 +72,10 @@ function drop(w: World, e: Entity, item: string, simulate: boolean): boolean {
 
 export function inserterSystem(w: World): void {
   for (const [e, ins] of w.inserters.entries()) {
+    if (w.disabled.has(e)) {
+      ins.status = 'off';
+      continue;
+    }
     const t = w.tf.get(e)!;
     const step = DT / BUILDING[t.kind].inserter!.swingTime;
     const src = w.entityAt(t.x - DX[ins.dir], t.y - DY[ins.dir]);
@@ -69,12 +87,17 @@ export function inserterSystem(w: World): void {
         ins.status = 'working';
         continue;
       }
-      const cands = src ? available(w, src) : [];
+      const cands = (src ? available(w, src) : []).filter((it) => ins.filter === null || it === ins.filter);
       if (!cands.length) {
         ins.status = 'no_source';
         continue;
       }
-      const item = cands.find((it) => drop(w, dst, it, true));
+      const wanted = ins.limit === null ? cands : cands.filter((it) => holding(w, dst, it) < ins.limit!);
+      if (!wanted.length) {
+        ins.status = 'stocked';
+        continue;
+      }
+      const item = wanted.find((it) => drop(w, dst, it, true));
       if (!item) {
         ins.status = 'no_target';
         continue;

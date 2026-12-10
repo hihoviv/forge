@@ -13,7 +13,7 @@ export interface Snap {
   recipe: string | null;
 }
 
-type Op = { t: 'build'; s: Snap } | { t: 'remove'; s: Snap } | { t: 'rotate'; s: Snap; from: Dir; to: Dir } | { t: 'recipe'; s: Snap; from: string | null; to: string | null };
+type Op = { t: 'build'; s: Snap } | { t: 'remove'; s: Snap } | { t: 'rotate'; s: Snap; from: Dir; to: Dir } | { t: 'recipe'; s: Snap; from: string | null; to: string | null } | { t: 'enable'; s: Snap; to: boolean };
 
 export class History {
   private undoStack: Op[][] = [];
@@ -71,6 +71,13 @@ export class History {
     this.record({ t: 'recipe', s, from: s.recipe, to: recipe });
   }
 
+  setEnabled(e: Entity, on: boolean): void {
+    if (on === !this.w.disabled.has(e)) return;
+    const s = this.snap(e);
+    this.w.setEnabled(e, on);
+    this.record({ t: 'enable', s, to: on });
+  }
+
   get canUndo(): boolean {
     return this.undoStack.length > 0;
   }
@@ -107,6 +114,12 @@ export class History {
         const e = this.find(op.s);
         if (!e) return false;
         w.setRecipe(e, inverse ? op.from : op.to);
+        return true;
+      }
+      case 'enable': {
+        const e = this.find(op.s);
+        if (!e) return false;
+        w.setEnabled(e, inverse ? !op.to : op.to);
         return true;
       }
     }

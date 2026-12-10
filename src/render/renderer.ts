@@ -484,7 +484,7 @@ export class GameRenderer {
         if (t.kind === 'belt') continue;
         const st = w.crafters.get(e)?.status ?? w.drills.get(e)?.status ?? w.inserters.get(e)?.status ?? w.generators.get(e)?.status;
         if (!st) continue;
-        const tint = st === 'working' ? 0x46d17d : st === 'blocked' || st === 'no_fuel' || st === 'no_power' || st === 'unconnected' || st === 'depleted' || st === 'no_target' ? 0xe5484d : 0xf2c14e;
+        const tint = st === 'off' ? 0x6b7280 : st === 'working' || st === 'stocked' ? 0x46d17d : st === 'blocked' || st === 'no_fuel' || st === 'no_power' || st === 'unconnected' || st === 'depleted' || st === 'no_target' ? 0xe5484d : 0xf2c14e;
         for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_fill', t.x + dx, t.y + dy, tint, 0.4);
       }
     }

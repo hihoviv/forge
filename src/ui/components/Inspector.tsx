@@ -74,6 +74,7 @@ export function Inspector({ game }: { game: Game }) {
   const gen = w.generators.get(e);
   const isPole = w.poles.has(e);
   const electric = !!def.crafter?.electric;
+  const switchable = !!(c || d || ins || gen || w.splitters.has(e));
   const recipe = c?.recipe ? RECIPE[c.recipe] : null;
   const util = c ? utilisation(c.util) : d ? utilisation(d.util) : null;
   const utilHist = c?.util.hist ?? d?.util.hist;
@@ -328,10 +329,58 @@ export function Inspector({ game }: { game: Game }) {
             <span>Cycle</span>
             <span className="mono">{(def.inserter!.swingTime * 2).toFixed(1)} s</span>
           </div>
+          <div className="label">Item filter</div>
+          <select
+            className="input"
+            value={ins.filter ?? ''}
+            onChange={(ev) => {
+              ins.filter = ev.target.value || null;
+              game.bump();
+            }}
+          >
+            <option value="">Any item</option>
+            {ITEMS.map((it) => (
+              <option key={it.id} value={it.id}>
+                Only {it.name}
+              </option>
+            ))}
+          </select>
+          <div className="label">
+            Stock limit <span className="muted small">stop when the target holds this many</span>
+          </div>
+          <div className="row">
+            <input
+              className="input mono"
+              type="number"
+              min={1}
+              max={999}
+              placeholder="no limit"
+              value={ins.limit ?? ''}
+              onChange={(ev) => {
+                const v = parseInt(ev.target.value, 10);
+                ins.limit = Number.isFinite(v) && v > 0 ? Math.min(999, v) : null;
+                game.bump();
+              }}
+            />
+            {ins.limit !== null && (
+              <button className="btn" onClick={() => { ins.limit = null; game.bump(); }}>
+                Clear
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       <div className="actions">
+        {switchable && (
+          <button
+            className={'btn ' + (w.disabled.has(e) ? 'primary' : '')}
+            onClick={() => { game.history.setEnabled(e, w.disabled.has(e)); game.bump(); }}
+            title="Switch this machine off or on (keeps its contents)"
+          >
+            {w.disabled.has(e) ? '▶ Turn on' : '⏸ Turn off'}
+          </button>
+        )}
         <button className="btn" onClick={() => game.rotate(1)} title="Rotate (R)">⟳ Rotate</button>
         <button className="btn" onClick={() => game.focusTile(t.x + t.w / 2, t.y + t.h / 2)}>◎ Focus</button>
         <button className="btn danger" onClick={() => game.demolishSelected()} title="Demolish (Del) — refunds the build cost; contents are lost">
