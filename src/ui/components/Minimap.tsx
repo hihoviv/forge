@@ -1,3 +1,4 @@
+import { BUILDING } from '../../data/buildings';
 import { useEffect, useRef } from 'react';
 import type { Game } from '../../game/game';
 import { GROUND_COLORS } from '../../render/art/terrain';
@@ -45,7 +46,7 @@ export function Minimap({ game }: { game: Game }) {
           const e = w.grid[i];
           if (e) {
             const k = w.tf.get(e)?.kind;
-            rgb = k === 'belt' ? [150, 158, 168] : k === 'terminal' ? [46, 196, 182] : [255, 138, 61];
+            rgb = k && BUILDING[k]?.belt ? [150, 158, 168] : k === 'terminal' ? [46, 196, 182] : [255, 138, 61];
           }
         }
         img.data[i * 4] = rgb[0];

@@ -1,3 +1,4 @@
+import { BUILDINGS } from '../../data/buildings';
 import { DX, DY, type Dir } from '../../core/types';
 import type { AtlasBuilder } from '../atlas';
 import { HALF_H, HALF_W, Z_PX } from '../iso';
@@ -42,7 +43,7 @@ function pathLen(shape: string): number {
   return shape === 'straight' ? 1 : (Math.PI / 2) * 0.5;
 }
 
-function paintBelt(ctx: CanvasRenderingContext2D, shape: 'straight' | 'left' | 'right', d: Dir, frame: number): void {
+function paintBelt(ctx: CanvasRenderingContext2D, shape: 'straight' | 'left' | 'right', d: Dir, frame: number, rail: string): void {
   const N = 16;
   const edge = (r: number, z: number): V2[] => {
     const out: V2[] = [];
@@ -98,7 +99,7 @@ function paintBelt(ctx: CanvasRenderingContext2D, shape: 'straight' | 'left' | '
     ctx.strokeStyle = '#15181c';
     ctx.lineWidth = 4.2;
     ctx.stroke();
-    ctx.strokeStyle = PAL.steelLight;
+    ctx.strokeStyle = rail;
     ctx.lineWidth = 2.4;
     ctx.stroke();
     ctx.strokeStyle = 'rgba(255,255,255,0.45)';
@@ -115,11 +116,19 @@ function paintBelt(ctx: CanvasRenderingContext2D, shape: 'straight' | 'left' | '
   void DY;
 }
 
+/** Texture key for a belt of tier `kind` (belt / belt_fast / belt_express). */
+export const beltTex = (kind: string, shape: string, d: number, f: number): string => `${kind}_${shape}_${d}_${f}`;
+
 export function registerBeltArt(atlas: AtlasBuilder): void {
   const W = HALF_W * 2 + 6, H = HALF_H * 2 + 14;
-  for (const shape of ['straight', 'left', 'right'] as const)
-    for (let d = 0; d < 4; d++)
-      for (let f = 0; f < BELT_FRAMES; f++) atlas.add(`belt_${shape}_${d}_${f}`, W, H, W / 2, 8, (ctx) => paintBelt(ctx, shape, d as Dir, f));
+  for (const def of BUILDINGS) {
+    if (!def.belt) continue;
+    // the standard belt keeps its classic steel rails; faster tiers are marked by rail colour
+    const rail = def.id === 'belt' ? PAL.steelLight : def.belt.rail;
+    for (const shape of ['straight', 'left', 'right'] as const)
+      for (let d = 0; d < 4; d++)
+        for (let f = 0; f < BELT_FRAMES; f++) atlas.add(beltTex(def.id, shape, d, f), W, H, W / 2, 8, (ctx) => paintBelt(ctx, shape, d as Dir, f, rail));
+  }
 }
 
 /** World-space (tile-relative) position of an item at progress p on a belt. */

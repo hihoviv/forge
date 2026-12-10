@@ -2,7 +2,7 @@ import { DX, DY, opposite, type Dir, type Entity } from '../core/types';
 import { BUILDING } from '../data/buildings';
 import { ITEM } from '../data/items';
 import { RECIPE, recipesFor } from '../data/recipes';
-import { BELT_SPACING } from './constants';
+import { BELT_SPACING, DT } from './constants';
 import type { BeltC, CrafterC, StorageC } from './components';
 import type { World } from './world';
 import { tunnelAccept } from './systems/tunnels';
@@ -159,7 +159,10 @@ export function beltAccept(b: BeltC, item: string, dir: Dir, overflow: number, s
     const n = b.pos.length;
     let p = Math.max(0, overflow);
     if (n > 0) p = Math.min(p, b.pos[n - 1] - BELT_SPACING);
-    if (p < 0) return false;
+    // sub-tick entry: an item may join up to one tick of travel "early" (slightly behind the tile start),
+    // exactly as a belt-to-belt seam carries overflow — otherwise entry rounds up to whole ticks and a
+    // fast belt fed from a single point would fall short of speed / spacing
+    if (p < -b.speed * DT - 1e-9) return false;
     if (!simulate) {
       b.items.push(item);
       b.pos.push(p);

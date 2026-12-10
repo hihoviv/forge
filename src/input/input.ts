@@ -1,5 +1,5 @@
 import type { Dir, Entity } from '../core/types';
-import { BUILDING } from '../data/buildings';
+import { BUILDING, isBeltKind } from '../data/buildings';
 import type { Game } from '../game/game';
 
 /**
@@ -61,7 +61,7 @@ export class Input {
     const tile = g.renderer.pickTile(p.x, p.y);
     if (g.tool.type === 'build') {
       if (!tile) return;
-      if (g.tool.kind === 'belt') this.dragStart = tile;
+      if (isBeltKind(g.tool.kind)) this.dragStart = tile;
       else this.place(tile.x, tile.y);
     } else if (g.tool.type === 'demolish') {
       if (tile) this.rectStart = tile;
@@ -116,17 +116,24 @@ export class Input {
     if (e.button !== 0) return;
     if (this.dragStart && g.hover && g.tool.type === 'build') {
       const path = g.beltPath(this.dragStart, g.hover);
+      const kind = g.tool.type === 'build' ? g.tool.kind : 'belt';
       g.history.begin();
       let built = 0, failed = '';
       for (const s of path) {
         const ex = g.world.entityAt(s.x, s.y);
         if (g.world.belts.has(ex)) {
+          // dragging over an existing belt re-aims it and upgrades/downgrades it to the selected tier
+          if (g.world.tf.get(ex)!.kind !== kind) {
+            const why = g.world.beltSwapBlocked(ex, kind);
+            if (why) failed ||= why;
+            else if (g.history.setBeltKind(ex, kind)) built++;
+          }
           if (g.world.belts.get(ex)!.dir !== s.dir) g.history.rotate(ex, s.dir);
           continue;
         }
-        const chk = g.world.checkPlacement('belt', s.x, s.y, s.dir);
+        const chk = g.world.checkPlacement(kind, s.x, s.y, s.dir);
         if (chk.ok) {
-          g.history.build('belt', s.x, s.y, s.dir);
+          g.history.build(kind, s.x, s.y, s.dir);
           built++;
         } else failed ||= chk.reason;
       }

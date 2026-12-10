@@ -19,7 +19,7 @@ export function buildingIconUrl(kind: string): string {
   c.height = S;
   const ctx = c.getContext('2d')!;
   const def = BUILDING[kind];
-  if (kind === 'belt') {
+  if (def.belt) {
     // three belt tiles in a row
     ctx.translate(S / 2, S / 2 - 18);
     ctx.scale(1.15, 1.15);
@@ -27,8 +27,8 @@ export function buildingIconUrl(kind: string): string {
     const P = new IsoPainter(ctx, -32, 0);
     for (let i = 0; i < 3; i++) {
       P.box(i - 0.0, 0.12, 0, 1, 0.76, 0.1, '#23272d', { outline: false, bevel: false });
-      P.box(i, 0.06, 0.1, 1, 0.1, 0.06, '#8794a2', { outline: false });
-      P.box(i, 0.84, 0.1, 1, 0.1, 0.06, '#8794a2', { outline: false });
+      P.box(i, 0.06, 0.1, 1, 0.1, 0.06, def.belt.rail, { outline: false });
+      P.box(i, 0.84, 0.1, 1, 0.1, 0.06, def.belt.rail, { outline: false });
       for (let k = 0; k < 2; k++) P.line(P.p(i + 0.2 + k * 0.5, 0.2, 0.11), P.p(i + 0.3 + k * 0.5, 0.5, 0.11), 'rgba(150,160,172,0.8)', 1);
     }
     P.box(0.9, 0.3, 0.11, 0.25, 0.25, 0.2, '#b0643a');

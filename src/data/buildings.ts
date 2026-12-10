@@ -32,7 +32,8 @@ export interface BuildingDef {
   /** connects to other poles within `reach` tiles; powers buildings overlapping its (2·supply+1)² area */
   pole?: { reach: number; supply: number };
   storage?: { slots: number };
-  belt?: { speed: number };
+  /** rail: accent colour of the side rails (tier marking) */
+  belt?: { speed: number; rail: string };
   inserter?: { swingTime: number };
   /** takes items from behind; deals them round-robin to front / left / right (filter: matching → front only) */
   splitter?: { buffer: number };
@@ -59,7 +60,33 @@ export const BUILDINGS: BuildingDef[] = [
     description: 'Moves items at 7.5 items/s. Drag to lay a run. Feeds machine input ports it points into.',
     inputs: [],
     outputs: [],
-    belt: { speed: 1.875 },
+    belt: { speed: 1.875, rail: '#8794a2' },
+  },
+  {
+    id: 'belt_fast',
+    name: 'Fast Belt',
+    category: 'logistics',
+    w: 1,
+    h: 1,
+    cost: 20,
+    hotkey: 'b',
+    description: 'Moves items at 15 items/s — twice a standard belt. Drag over existing belts to upgrade them in place (items stay on).',
+    inputs: [],
+    outputs: [],
+    belt: { speed: 3.75, rail: '#e0a93a' },
+  },
+  {
+    id: 'belt_express',
+    name: 'Express Belt',
+    category: 'logistics',
+    w: 1,
+    h: 1,
+    cost: 60,
+    hotkey: 'm',
+    description: 'Moves items at 22.5 items/s. Drag over existing belts to upgrade them in place.',
+    inputs: [],
+    outputs: [],
+    belt: { speed: 5.625, rail: '#3fc9e8' },
   },
   {
     id: 'inserter',
@@ -250,3 +277,6 @@ export const BUILDINGS: BuildingDef[] = [
 ];
 
 export const BUILDING: Record<string, BuildingDef> = Object.fromEntries(BUILDINGS.map((b) => [b.id, b]));
+
+/** conveyor belt of any tier */
+export const isBeltKind = (kind: string): boolean => !!BUILDING[kind]?.belt;

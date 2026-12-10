@@ -1,12 +1,12 @@
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { DX, DY, type Dir, type Entity } from '../core/types';
 import { sensorTargets } from '../sim/systems/sensors';
-import { BUILDING } from '../data/buildings';
+import { BUILDING, isBeltKind } from '../data/buildings';
 import { footprint, portTarget, worldPorts } from '../sim/geometry';
 import type { Simulation } from '../sim/simulation';
 import type { World, WorldEvent } from '../sim/world';
 import { AtlasBuilder } from './atlas';
-import { BELT_FRAMES, beltItemPos, registerBeltArt } from './art/belts';
+import { BELT_FRAMES, beltItemPos, beltTex, registerBeltArt } from './art/belts';
 import { anchorOffset, ART, registerBuildingArt } from './art/buildings';
 import { poleLinked } from '../sim/systems/power';
 import { registerFxArt } from './art/fx';
@@ -126,7 +126,7 @@ export class GameRenderer {
 
   private addEntity(e: Entity, animate: boolean): void {
     const t = this.world.tf.get(e)!;
-    if (t.kind === 'belt') {
+    if (isBeltKind(t.kind)) {
       const s = new Sprite(this.atlas.tex('belt_straight_0_0'));
       const [ax, ay] = this.atlas.anchor('belt_straight_0_0');
       s.anchor.set(ax, ay);
@@ -231,7 +231,7 @@ export class GameRenderer {
         const e = this.world.entityAt(x, y);
         if (!e) continue;
         const kind = this.world.tf.get(e)!.kind;
-        const maxZ = kind === 'belt' ? 0.2 : ART[kind]?.maxZ ?? 1;
+        const maxZ = isBeltKind(kind) ? 0.2 : ART[kind]?.maxZ ?? 1;
         if (dz <= maxZ) return e;
       }
     }
@@ -278,7 +278,8 @@ export class GameRenderer {
     }
 
     // ---- belts + items
-    const frame = Math.floor(this.beltAnim * (1.875 / 0.5) * BELT_FRAMES) % BELT_FRAMES;
+    // ribs advance with each tier's real speed
+    const frameFor = (speed: number) => Math.floor(this.beltAnim * (speed / 0.5) * BELT_FRAMES) % BELT_FRAMES;
     this.itemsUsed = 0;
     for (const [e, s] of this.belts) {
       const b = this.world.belts.get(e);
@@ -287,11 +288,11 @@ export class GameRenderer {
       const vis = this.terrain.isTileVisible(t.x, t.y);
       s.visible = vis;
       if (!vis) continue;
-      s.texture = this.atlas.tex(`belt_${b.shape}_${b.dir}_${frame}`);
+      s.texture = this.atlas.tex(beltTex(t.kind, b.shape, b.dir, frameFor(b.speed)));
       if (b.items.length) {
         const ox = s.x, oy = s.y;
         for (let i = 0; i < b.items.length; i++) {
-          const [px, py] = beltItemPos(b.shape, b.dir, b.pos[i]);
+          const [px, py] = beltItemPos(b.shape, b.dir, Math.max(0, b.pos[i]));
           const sp = this.itemSprite(b.items[i]);
           sp.position.set(ox + isoX(px, py), oy + isoY(px, py) - 0.14 * Z_PX);
         }
@@ -355,7 +356,7 @@ export class GameRenderer {
       return lo.slice(0, -1).concat(hi.slice(0, -1));
     };
     for (const [e, t] of this.world.tf.entries()) {
-      if (t.kind === 'belt') continue;
+      if (isBeltKind(t.kind)) continue;
       const v = this.views.get(e);
       if (!v || !v.visible) continue;
       const H = ART[t.kind].shadowH;
@@ -482,7 +483,7 @@ export class GameRenderer {
       }
     } else if (this.overlayMode === 'status') {
       for (const [e, t] of w.tf.entries()) {
-        if (t.kind === 'belt') continue;
+        if (isBeltKind(t.kind)) continue;
         const st = w.crafters.get(e)?.status ?? w.drills.get(e)?.status ?? w.inserters.get(e)?.status ?? w.generators.get(e)?.status;
         if (!st) continue;
         const tint = st === 'off' ? 0x6b7280 : st === 'working' || st === 'stocked' ? 0x46d17d : st === 'blocked' || st === 'no_fuel' || st === 'no_power' || st === 'unconnected' || st === 'depleted' || st === 'no_target' ? 0xe5484d : 0xf2c14e;
@@ -558,8 +559,8 @@ export class GameRenderer {
       const tint = gh.ok ? 0x7dffb0 : 0xff6b6b;
       for (let dy = 0; dy < fh; dy++) for (let dx = 0; dx < fw; dx++) if (w.inBounds(gh.x + dx, gh.y + dy)) this.tileOv('tile_fill', gh.x + dx, gh.y + dy, tint, 0.22);
       const ox = isoX(gh.x, gh.y), oy = isoY(gh.x, gh.y) - elev(w.heightAt(gh.x, gh.y));
-      if (gh.kind === 'belt') {
-        this.ov(`belt_straight_${gh.rot}_0`, ox, oy, tint, 0.75);
+      if (isBeltKind(gh.kind)) {
+        this.ov(beltTex(gh.kind, 'straight', gh.rot, 0), ox, oy, tint, 0.75);
         this.tileOv(`arrow_dir_${gh.rot}`, gh.x, gh.y, 0xffffff, 0.8);
       } else {
         const entrance = gh.kind === 'tunnel' ? w.findTunnelEntrance(gh.x, gh.y, gh.rot) : 0;

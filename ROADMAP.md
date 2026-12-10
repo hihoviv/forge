@@ -26,7 +26,8 @@ Known Phase 1 simplifications (honest):
 ## Phase 2 — Logistics & power 🟡
 - ✅ Belt Splitter (3-way round-robin, skips blocked exits, optional item filter = sorter)
 - ✅ Underground Belts (auto-pairing entrance/exit, 5-tile gap, full throughput, ghost shows range/pairing)
-- ⬜ Two-lane belts, belt tiers
+- ✅ Belt tiers: Conveyor 7.5/s, Fast 15/s, Express 22.5/s (research-gated), drag-to-upgrade in place with cost difference, undoable; sub-tick belt entry so single-point feeds reach full rate
+- ⬜ Two-lane belts
 - ✅ Electric grid: Coal Generator (900 kW, burns fuel only for power drawn), Power Poles (wire reach 9, 7×7 supply), union-find networks, proportional brownouts, power overlay (G), wire rendering
 - ✅ Assembly Plant (electric, 150 kW, 4 input ports) and the component tier: circuit board, electric motor, reinforced frame, display panel (25 items, 17 recipes)
 - ⬜ Fluids: pumps, pipes, tanks; oil extraction

@@ -261,8 +261,8 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .tools { grid-template-columns: repeat(3, 3.2rem); align-self: stretch; align-content: center; }
 .tool { height: 2.9rem; }
 .catalog { min-width: 0; overflow-x: auto; }
-.bcard { width: clamp(3.5rem, 4.15vw, 5.2rem); height: auto; min-height: 4.9rem; }
-.bcard img { width: clamp(2.4rem, 2.9vw, 3.5rem); height: clamp(2.4rem, 2.9vw, 3.5rem); }
+.bcard { width: clamp(3.1rem, 3.55vw, 5.2rem); height: auto; min-height: 4.6rem; }
+.bcard img { width: clamp(2.2rem, 2.5vw, 3.5rem); height: clamp(2.2rem, 2.5vw, 3.5rem); }
 .bcard .nm { font-size: 0.58rem; }
 .tileinfo { bottom: 8.4rem; }
 

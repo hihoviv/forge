@@ -517,6 +517,31 @@ export class World {
     return b ? Math.abs(a.x - b.x) + Math.abs(a.y - b.y) : 0;
   }
 
+  /** Why a belt cannot be swapped to another tier in place (null = it can). */
+  beltSwapBlocked(e: Entity, kind: string): string | null {
+    const t = this.tf.get(e);
+    const def = BUILDING[kind];
+    if (!t || !this.belts.has(e) || !def?.belt) return 'Not a belt';
+    if (t.kind === kind) return 'Already that belt';
+    if (!this.isBuildingUnlocked(kind)) return `Requires research: ${researchFor('building', kind)!.name}`;
+    const diff = def.cost - BUILDING[t.kind].cost;
+    if (diff > 0 && !this.canAfford(diff)) return `Insufficient credits (need ¢${diff.toLocaleString()})`;
+    return null;
+  }
+
+  /** Swap a belt to another tier in place: keeps direction and the items on it; pays/refunds the cost difference. */
+  setBeltKind(e: Entity, kind: string): boolean {
+    if (this.beltSwapBlocked(e, kind)) return false;
+    const t = this.tf.get(e)!;
+    const diff = BUILDING[kind].cost - BUILDING[t.kind].cost;
+    if (diff > 0) this.spend(diff);
+    else if (diff < 0) this.earnRefund(-diff);
+    t.kind = kind;
+    this.belts.get(e)!.speed = BUILDING[kind].belt!.speed;
+    this.emit({ type: 'changed', e });
+    return true;
+  }
+
   setEnabled(e: Entity, on: boolean): void {
     if (on === !this.disabled.has(e)) return;
     if (on) this.disabled.delete(e);

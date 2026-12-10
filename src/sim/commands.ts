@@ -13,7 +13,7 @@ export interface Snap {
   recipe: string | null;
 }
 
-type Op = { t: 'build'; s: Snap } | { t: 'remove'; s: Snap } | { t: 'rotate'; s: Snap; from: Dir; to: Dir } | { t: 'recipe'; s: Snap; from: string | null; to: string | null } | { t: 'enable'; s: Snap; to: boolean };
+type Op = { t: 'build'; s: Snap } | { t: 'remove'; s: Snap } | { t: 'rotate'; s: Snap; from: Dir; to: Dir } | { t: 'recipe'; s: Snap; from: string | null; to: string | null } | { t: 'enable'; s: Snap; to: boolean } | { t: 'belt'; s: Snap; from: string; to: string };
 
 export class History {
   private undoStack: Op[][] = [];
@@ -71,6 +71,13 @@ export class History {
     this.record({ t: 'recipe', s, from: s.recipe, to: recipe });
   }
 
+  setBeltKind(e: Entity, kind: string): boolean {
+    const s = this.snap(e);
+    if (!this.w.setBeltKind(e, kind)) return false;
+    this.record({ t: 'belt', s: { ...s, kind }, from: s.kind, to: kind });
+    return true;
+  }
+
   setEnabled(e: Entity, on: boolean): void {
     if (on === !this.w.disabled.has(e)) return;
     const s = this.snap(e);
@@ -115,6 +122,13 @@ export class History {
         if (!e) return false;
         w.setRecipe(e, inverse ? op.from : op.to);
         return true;
+      }
+      case 'belt': {
+        // the snapshot carries the post-swap kind; look the belt up by position
+        const e = this.w.entityAt(op.s.x, op.s.y);
+        const t = this.w.tf.get(e);
+        if (!t || !this.w.belts.has(e)) return false;
+        return w.setBeltKind(e, inverse ? op.from : op.to);
       }
       case 'enable': {
         const e = this.find(op.s);

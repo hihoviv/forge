@@ -221,7 +221,7 @@ function Machines({ game }: { game: Game }) {
   const kinds: Record<string, { n: number; util: number; status: Record<string, number> }> = {};
   const issues: { e: number; text: string; tone: string }[] = [];
   for (const [e, t] of w.tf.entries()) {
-    if (t.kind === 'belt') continue;
+    if (BUILDING[t.kind].belt) continue;
     const k = (kinds[t.kind] ??= { n: 0, util: 0, status: {} });
     k.n++;
     const c = w.crafters.get(e), d = w.drills.get(e);
@@ -234,10 +234,12 @@ function Machines({ game }: { game: Game }) {
       issues.push({ e, text: `${BUILDING[t.kind].name} @${t.x},${t.y}: ${ex.label}`, tone: ex.tone });
     }
   }
-  let beltN = 0, backed = 0, flow = 0;
+  let beltN = 0, backed = 0, flow = 0, capacity = 0;
   for (const b of w.belts.values()) {
     beltN++;
     flow += b.moved;
+    // items/s a belt of this speed can carry at 0.25-tile spacing
+    capacity += b.speed / 0.25;
     if (b.blocked > 30) backed++;
   }
   return (
@@ -269,7 +271,7 @@ function Machines({ game }: { game: Game }) {
           <tr>
             <td>Conveyor Belt</td>
             <td className="mono r">{beltN}</td>
-            <td className="mono r">{beltN ? `${((flow / beltN / 7.5) * 100).toFixed(0)}%` : '—'}</td>
+            <td className="mono r">{capacity ? `${((flow / capacity) * 100).toFixed(0)}%` : '—'}</td>
             <td className="small">{backed > 0 && <span className="pill blocked">backed up {backed}</span>}</td>
           </tr>
         </tbody>

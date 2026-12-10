@@ -1,6 +1,6 @@
 import { Application } from 'pixi.js';
 import { DX, DY, type Dir, type Entity } from '../core/types';
-import { BUILDING } from '../data/buildings';
+import { BUILDING, isBeltKind } from '../data/buildings';
 import { MILESTONES } from '../data/milestones';
 import { writeSave } from '../persistence/saves';
 import { History } from '../sim/commands';
@@ -297,17 +297,27 @@ export class Game {
     this.placement = null;
     const tool = this.tool;
     if (tool.type === 'build' && this.hover) {
-      if (tool.kind === 'belt') {
+      if (isBeltKind(tool.kind)) {
+        const kind = tool.kind;
         const path = this.input.dragStart ? this.beltPath(this.input.dragStart, this.hover) : [{ ...this.hover, dir: this.rot }];
         let cost = 0, count = 0, trees = 0, reason = '';
         const ghosts: Ghost[] = [];
         for (const p of path) {
-          const existing = w.belts.get(w.entityAt(p.x, p.y));
-          if (existing) {
-            ghosts.push({ kind: 'belt', x: p.x, y: p.y, rot: p.dir, ok: true });
+          const ex = w.entityAt(p.x, p.y);
+          if (w.belts.has(ex)) {
+            // existing belt: free re-aim, or a tier swap that costs the price difference
+            const swap = w.tf.get(ex)!.kind !== kind;
+            const why = swap ? w.beltSwapBlocked(ex, kind) : null;
+            const diff = swap ? BUILDING[kind].cost - BUILDING[w.tf.get(ex)!.kind].cost : 0;
+            const ok = !why && w.canAfford(cost + Math.max(0, diff));
+            if (swap && ok) {
+              cost += diff;
+              count++;
+            } else if (why) reason ||= why;
+            ghosts.push({ kind, x: p.x, y: p.y, rot: p.dir, ok: !swap || ok });
             continue;
           }
-          const chk = w.checkPlacement('belt', p.x, p.y, p.dir);
+          const chk = w.checkPlacement(kind, p.x, p.y, p.dir);
           const affordable = w.canAfford(cost + chk.cost);
           const ok = chk.tiles.every((t) => t.ok) && affordable;
           if (ok) {
@@ -315,7 +325,7 @@ export class Game {
             count++;
             trees += chk.trees;
           } else reason ||= chk.reason || 'Insufficient credits';
-          ghosts.push({ kind: 'belt', x: p.x, y: p.y, rot: p.dir, ok });
+          ghosts.push({ kind, x: p.x, y: p.y, rot: p.dir, ok });
         }
         pv.ghosts = ghosts;
         this.placement = { cost, ok: count > 0 || ghosts.every((g) => g.ok), reason, count, trees, leveled: 0 };
