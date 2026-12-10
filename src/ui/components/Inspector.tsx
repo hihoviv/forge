@@ -100,6 +100,11 @@ export function Inspector({ game }: { game: Game }) {
           <div>
             <b>{ex.label}</b>
             {ex.detail && <p>{ex.detail}</p>}
+            {def.lab && (
+              <button className="btn small" onClick={() => game.togglePanel('research')}>
+                ⚗ Open Research
+              </button>
+            )}
           </div>
         </div>
       )}

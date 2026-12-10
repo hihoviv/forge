@@ -116,7 +116,9 @@ export class World {
     this.explored = new Uint8Array(this.size * this.size);
     this.grid = new Int32Array(this.size * this.size);
     this.credits = mode === 'sandbox' ? Infinity : STARTING_CREDITS;
-    this.explore(terrain.spawnX, terrain.spawnY, 30);
+    // sandbox is for building freely: the whole map starts surveyed
+    if (mode === 'sandbox') this.explored.fill(1);
+    else this.explore(terrain.spawnX, terrain.spawnY, 30);
   }
 
   get seed(): number {
