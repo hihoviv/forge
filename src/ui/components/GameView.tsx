@@ -78,6 +78,17 @@ export function GameView({ game, onExit }: { game: Game; onExit: () => void }) {
           {mouse && <CursorTip game={game} x={mouse.x} y={mouse.y} />}
           {game.showPerf && <PerfOverlay game={game} />}
           {game.sim.speed === 0 && <div className="paused-banner">PAUSED · Space to resume</div>}
+          {game.renderer.overlayMode === 'heat' && (
+            <div className="heat-legend panel">
+              <span>Utilisation · last minute</span>
+              <div className="heat-ramp" />
+              <div className="row between mono small">
+                <span>idle</span>
+                <span>50%</span>
+                <span>saturated</span>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

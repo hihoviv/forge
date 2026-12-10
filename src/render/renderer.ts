@@ -1,6 +1,8 @@
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { DX, DY, type Dir, type Entity } from '../core/types';
 import { sensorTargets } from '../sim/systems/sensors';
+import { utilisation } from '../sim/systems/machines';
+import { BELT_SPACING } from '../sim/constants';
 import { BUILDING, isBeltKind } from '../data/buildings';
 import { footprint, portTarget, worldPorts } from '../sim/geometry';
 import type { Simulation } from '../sim/simulation';
@@ -37,7 +39,7 @@ export interface PreviewSpec {
   showPorts: boolean;
 }
 
-export type OverlayMode = 'none' | 'logistics' | 'status' | 'power';
+export type OverlayMode = 'none' | 'logistics' | 'status' | 'power' | 'heat';
 
 let sharedAtlas: AtlasBuilder | null = null;
 
@@ -490,6 +492,26 @@ export class GameRenderer {
         if (!st) continue;
         const tint = st === 'off' ? 0x6b7280 : st === 'working' || st === 'stocked' ? 0x46d17d : st === 'blocked' || st === 'no_fuel' || st === 'no_power' || st === 'unconnected' || st === 'depleted' || st === 'no_target' ? 0xe5484d : 0xf2c14e;
         for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_fill', t.x + dx, t.y + dy, tint, 0.4);
+      }
+    } else if (this.overlayMode === 'heat') {
+      // measured utilisation over the last minute: blue (idle) → green → yellow → red (saturated)
+      const ramp = (u: number) => {
+        const stops: [number, number, number][] = [[52, 84, 160], [46, 196, 120], [242, 193, 78], [229, 72, 77]];
+        const x = Math.max(0, Math.min(0.999, u)) * (stops.length - 1);
+        const i = Math.floor(x), f = x - i;
+        const a = stops[i], b = stops[i + 1];
+        return ((a[0] + (b[0] - a[0]) * f) << 16) | ((a[1] + (b[1] - a[1]) * f) << 8) | (a[2] + (b[2] - a[2]) * f);
+      };
+      for (const [e, t] of w.tf.entries()) {
+        if (!this.terrain.isTileVisible(t.x, t.y)) continue;
+        let u: number | null = null;
+        const b = w.belts.get(e);
+        if (b) u = b.moved / (b.speed / BELT_SPACING);
+        const tr = w.crafters.get(e)?.util ?? w.drills.get(e)?.util ?? w.generators.get(e)?.util;
+        if (tr) u = utilisation(tr);
+        if (u === null) continue;
+        const tint = ramp(u);
+        for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_fill', t.x + dx, t.y + dy, tint, b ? 0.55 : 0.5);
       }
     }
     const ghostKind = pv.ghosts[0]?.kind;
