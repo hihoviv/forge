@@ -127,3 +127,13 @@ export interface SplitterC {
   /** tick of the last item handed on */
   lastMove: number;
 }
+
+export interface TunnelC {
+  dir: import('../core/types').Dir;
+  mode: 'in' | 'out';
+  /** paired tunnel (0 = unpaired) */
+  partner: number;
+  /** entrance only: items underground, front first, with distance travelled in tiles */
+  items: string[];
+  pos: number[];
+}

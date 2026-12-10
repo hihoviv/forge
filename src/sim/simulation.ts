@@ -4,6 +4,7 @@ import { beltSecond, beltSystem } from './systems/belts';
 import { inserterSystem } from './systems/inserters';
 import { powerSecond, powerSystem } from './systems/power';
 import { splitterSecond, splitterSystem } from './systems/splitters';
+import { tunnelSystem } from './systems/tunnels';
 import { crafterSystem, drillSystem, machineSecond, outputSystem } from './systems/machines';
 import type { World } from './world';
 
@@ -15,6 +16,7 @@ export function tickWorld(w: World): void {
   outputSystem(w);
   inserterSystem(w);
   splitterSystem(w);
+  tunnelSystem(w);
   beltSystem(w);
   w.tick++;
   if (w.tick % TICK_RATE === 0) {

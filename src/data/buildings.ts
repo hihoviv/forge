@@ -36,6 +36,8 @@ export interface BuildingDef {
   inserter?: { swingTime: number };
   /** takes items from behind; deals them round-robin to front / left / right (filter: matching → front only) */
   splitter?: { buffer: number };
+  /** underground belt: an entrance pairs with the next exit placed up to maxGap tiles ahead */
+  tunnel?: { maxGap: number };
   seller?: true;
   /** visual: emits smoke when working */
   chimney?: boolean;
@@ -80,6 +82,19 @@ export const BUILDINGS: BuildingDef[] = [
     inputs: [],
     outputs: [],
     splitter: { buffer: 2 },
+  },
+  {
+    id: 'tunnel',
+    name: 'Underground Belt',
+    category: 'logistics',
+    w: 1,
+    h: 1,
+    cost: 60,
+    hotkey: 'u',
+    description: 'Place one as an entrance, then a second facing the same way up to 5 tiles ahead as the exit. Items travel underground at belt speed, passing under anything.',
+    inputs: [],
+    outputs: [],
+    tunnel: { maxGap: 5 },
   },
   {
     id: 'drill',

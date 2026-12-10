@@ -75,7 +75,8 @@ export class BuildingView {
     const h = world.heightAt(t.x, t.y);
     this.root.position.set(isoX(t.x, t.y), isoY(t.x, t.y) - elev(h));
     this.root.zIndex = t.x + t.w / 2 + t.y + t.h / 2;
-    this.base = mk(atlas, `b_${t.kind}_${t.rot}`);
+    const tn = world.tunnels.get(e);
+    this.base = mk(atlas, tn?.mode === 'out' ? `b_tunnel_out_${t.rot}` : `b_${t.kind}_${t.rot}`);
     this.root.addChild(this.base);
     const art = ART[t.kind];
     const off = (n: string) => anchorOffset(t.kind, t.rot, n);

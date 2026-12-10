@@ -1,10 +1,10 @@
 import { Registry } from '../core/ecs';
-import { NO_ENTITY, type Dir, type Entity } from '../core/types';
+import { DX, DY, NO_ENTITY, type Dir, type Entity } from '../core/types';
 import { BUILDING } from '../data/buildings';
 import { ITEM } from '../data/items';
 import { RECIPE } from '../data/recipes';
 import { RESOURCE_BY_INDEX } from '../data/resources';
-import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform } from './components';
+import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform, TunnelC } from './components';
 import type { PowerState } from './systems/power';
 import { newUtil } from './components';
 import { DAY_TICKS, EXPLORE_RADIUS, H_MOUNTAIN, H_WATER, LEVEL_COST, STARTING_CREDITS, TICK_RATE, TREE_CLEAR_COST } from './constants';
@@ -59,6 +59,7 @@ export class World {
   readonly generators = this.reg.store<GeneratorC>('generator');
   readonly poles = this.reg.store<PoleC>('pole');
   readonly splitters = this.reg.store<SplitterC>('splitter');
+  readonly tunnels = this.reg.store<TunnelC>('tunnel');
 
   credits: number;
   tick = 0;
@@ -246,6 +247,11 @@ export class World {
       this.generators.set(e, { fuelItem: null, fuelCount: 0, energy: 0, loadKW: 0, status: 'unconnected', supplied: 0, util: newUtil() });
       this.powerDirty = true;
     }
+    if (def.tunnel) {
+      this.tunnels.set(e, { dir: rot, mode: 'in', partner: 0, items: [], pos: [] });
+      // when restoring a save (explicit id) the saved pairing is applied instead
+      if (id === undefined) this.pairTunnel(e);
+    }
     if (def.splitter) this.splitters.set(e, { dir: rot, buf: [], cursor: 0, filter: null, movedAcc: 0, moved: 0, lastMove: -1e9 });
     if (def.pole) {
       this.poles.set(e, { net: -1 });
@@ -308,6 +314,8 @@ export class World {
     if (g?.fuelItem) add(g.fuelItem, g.fuelCount);
     const sp = this.splitters.get(e);
     if (sp) for (const it of sp.buf) add(it, 1);
+    const tn = this.tunnels.get(e);
+    if (tn) for (const it of tn.items) add(it, 1);
     const s = this.storages.get(e);
     if (s) for (const [k, n] of Object.entries(s.items)) add(k, n);
     const ins = this.inserters.get(e);
@@ -325,6 +333,21 @@ export class World {
       this.credits += def.cost;
       this.stats.refund(def.cost);
     }
+    const tu = this.tunnels.get(e);
+    if (tu?.partner) {
+      const pt = this.tunnels.get(tu.partner);
+      if (pt) {
+        // items underground live on the entrance; if the exit goes, they are destroyed with it
+        if (pt.mode === 'in') {
+          for (const it of pt.items) this.stats.destroyed(it, 1);
+          pt.items = [];
+          pt.pos = [];
+        }
+        pt.partner = 0;
+        pt.mode = 'in';
+        this.emit({ type: 'changed', e: tu.partner });
+      }
+    }
     const { kind, x, y, w, h } = t;
     this.reg.destroy(e);
     this.topologyDirty = true;
@@ -337,6 +360,8 @@ export class World {
   rotate(e: Entity, rot: Dir): boolean {
     const t = this.tf.get(e);
     if (!t) return false;
+    // tunnel pairs are directional: demolish and rebuild instead
+    if (this.tunnels.has(e)) return false;
     const def = BUILDING[t.kind];
     const fp = footprint(def, rot);
     // free the old footprint temporarily so the check ignores ourselves
@@ -360,6 +385,40 @@ export class World {
     this.powerDirty = true;
     this.emit({ type: 'changed', e });
     return true;
+  }
+
+  /** Find an unpaired entrance behind a new tunnel piece; if found, this piece becomes its exit. */
+  pairTunnel(e: Entity): void {
+    const t = this.tf.get(e)!;
+    const tu = this.tunnels.get(e)!;
+    const o = this.findTunnelEntrance(t.x, t.y, tu.dir, e);
+    if (!o) return;
+    const ot = this.tunnels.get(o)!;
+    ot.partner = e;
+    tu.partner = o;
+    tu.mode = 'out';
+    this.emit({ type: 'changed', e: o });
+  }
+
+  /** The unpaired entrance a tunnel piece at (x,y) facing `dir` would pair with (0 if none). */
+  findTunnelEntrance(x: number, y: number, dir: Dir, self: Entity = NO_ENTITY): Entity {
+    const gap = BUILDING.tunnel.tunnel!.maxGap;
+    for (let k = 1; k <= gap + 1; k++) {
+      const o = this.entityAt(x - DX[dir] * k, y - DY[dir] * k);
+      if (o === self) continue;
+      const ot = this.tunnels.get(o);
+      if (!ot || ot.dir !== dir) continue;
+      // the nearest same-direction tunnel decides
+      return ot.mode === 'in' && !ot.partner ? o : NO_ENTITY;
+    }
+    return NO_ENTITY;
+  }
+
+  /** underground length in tiles between an entrance and its exit */
+  tunnelLength(e: Entity): number {
+    const tu = this.tunnels.get(e)!;
+    const a = this.tf.get(e)!, b = this.tf.get(tu.partner);
+    return b ? Math.abs(a.x - b.x) + Math.abs(a.y - b.y) : 0;
   }
 
   setFilter(e: Entity, item: string | null): void {

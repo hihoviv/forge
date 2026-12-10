@@ -529,7 +529,17 @@ export class GameRenderer {
         this.ov(`belt_straight_${gh.rot}_0`, ox, oy, tint, 0.75);
         this.tileOv(`arrow_dir_${gh.rot}`, gh.x, gh.y, 0xffffff, 0.8);
       } else {
-        this.ov(`b_${gh.kind}_${gh.rot}`, ox, oy, tint, 0.62);
+        const entrance = gh.kind === 'tunnel' ? w.findTunnelEntrance(gh.x, gh.y, gh.rot) : 0;
+        this.ov(entrance ? `b_tunnel_out_${gh.rot}` : `b_${gh.kind}_${gh.rot}`, ox, oy, tint, 0.62);
+        if (entrance) {
+          const et = w.tf.get(entrance)!;
+          for (let x = Math.min(et.x, gh.x), y = Math.min(et.y, gh.y); x <= Math.max(et.x, gh.x) && y <= Math.max(et.y, gh.y); x += gh.rot & 1 ? 0 : 1, y += gh.rot & 1 ? 1 : 0)
+            this.tileOv('tile_line', x, y, 0x2ec4b6, 0.7);
+        } else if (gh.kind === 'tunnel') {
+          // show how far an exit may be placed
+          const gap = BUILDING.tunnel.tunnel!.maxGap;
+          for (let k = 1; k <= gap + 1; k++) this.tileOv('tile_line', gh.x + DX[gh.rot] * k, gh.y + DY[gh.rot] * k, 0xff8a3d, 0.35);
+        }
         if (ART[gh.kind].hasFront) this.ov(`b_${gh.kind}_${gh.rot}_front`, ox, oy, tint, 0.62);
         if (gh.kind === 'inserter') {
           this.tileOv('tile_fill', gh.x - DX[gh.rot], gh.y - DY[gh.rot], 0xff8a3d, 0.3);

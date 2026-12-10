@@ -5,6 +5,7 @@ import { RECIPE, recipesFor } from '../data/recipes';
 import { BELT_SPACING } from './constants';
 import type { BeltC, CrafterC, StorageC } from './components';
 import type { World } from './world';
+import { tunnelAccept } from './systems/tunnels';
 
 /**
  * Item hand-off rules. Every transfer between two entities goes through here so that
@@ -167,5 +168,6 @@ export function pushToTile(w: World, item: string, fx: number, fy: number, dir: 
   if (w.inserters.has(e)) return false;
   const sp = w.splitters.get(e);
   if (sp) return sp.dir === dir && splitterAccept(w, e, item, simulate);
+  if (w.tunnels.has(e)) return tunnelAccept(w, e, item, dir, overflow, simulate);
   return insertViaPort(w, e, item, fx, fy, dir, simulate);
 }

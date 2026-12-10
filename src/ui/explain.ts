@@ -86,6 +86,13 @@ export function explain(w: World, e: Entity): Explanation {
     if (n.satisfaction < 0.999) return { label: 'Overloaded', tone: 'warn', detail: `Demand ${Math.round(n.demandKW)} kW exceeds capacity ${Math.round(n.capacityKW)} kW — machines run at ${Math.round(n.satisfaction * 100)}%.` };
     return { label: 'Energised', tone: 'good', detail: `${n.poles.length} poles · ${n.consumers.length} machines · ${n.generators.length} generators.` };
   }
+  const tn = w.tunnels.get(e);
+  if (tn) {
+    if (!tn.partner) return { label: 'Unpaired entrance', tone: 'warn', detail: 'Place a second Underground Belt facing the same way up to 5 tiles ahead to make the exit.' };
+    const len = w.tunnelLength(e);
+    if (tn.mode === 'out') return { label: 'Exit', tone: 'good', detail: `Items surface here after ${len} tiles underground.` };
+    return { label: 'Entrance', tone: 'good', detail: `${tn.items.length} items underground over ${len} tiles.` };
+  }
   const sp = w.splitters.get(e);
   if (sp) {
     const rule = sp.filter ? `Filter: ${itemName(sp.filter)} straight ahead, everything else left/right.` : 'No filter: items are dealt round-robin to front, left and right.';

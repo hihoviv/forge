@@ -15,6 +15,8 @@ export interface BuildingArt {
   /** local (u,v,z) anchor points for animated parts */
   anchors: Record<string, [number, number, number]>;
   hasFront: boolean;
+  /** footprint/ports come from this building id (for visual variants) */
+  defKind?: string;
 }
 
 const PAD = 6;
@@ -298,6 +300,26 @@ function splitter(s: Scene): void {
   });
 }
 
+function tunnelPiece(s: Scene, exit: boolean): void {
+  s.box(0.04, 0.08, 0, 0.92, 0.84, 0.06, PAL.concreteDark, { bevel: false });
+  const [r0, r1] = exit ? [0.5, 0.98] : [0.02, 0.5];
+  const [h0, h1] = exit ? [0.06, 0.56] : [0.44, 0.94];
+  // belt ramp with direction chevrons
+  s.box(r0, 0.18, 0.06, r1 - r0, 0.64, 0.04, '#24282e', { bevel: false, layer: 0.06 });
+  s.add(0.11, 0, (P) => {
+    for (let k = 0; k < 2; k++) {
+      const u = r0 + 0.12 + k * 0.2;
+      const pts = ([[u, 0.32], [u + 0.1, 0.5], [u, 0.68]] as [number, number][]).map(([a, b]) => { const [x, y] = s.pt(a, b); return P.p(x, y, 0.101); });
+      P.line(pts[0], pts[1], exit ? PAL.teal : PAL.orange, 1.3);
+      P.line(pts[1], pts[2], exit ? PAL.teal : PAL.orange, 1.3);
+    }
+  });
+  // portal hood: dark mouth where the belt dives in / emerges
+  const mouth: FaceDeco = (P, F) => P.panel(F, 0.15, 0.05, 0.85, 0.8, '#07090b', exit ? PAL.teal : PAL.orange);
+  const deco = exit ? { front: mouth } : { back: mouth };
+  s.box(h0, 0.12, 0.06, h1 - h0, 0.76, 0.42, PAL.steel, { metal: true, deco, top: exit ? shade(PAL.teal, 0.8) : shade(PAL.orange, 0.85), layer: 0.06 });
+}
+
 function inserterBase(s: Scene): void {
   s.box(0.14, 0.14, 0, 0.72, 0.72, 0.1, PAL.steelDark, { deco: { front: (P, F) => P.stripes(F, 0, 0.1, 1, 0.9, PAL.yellow, '#15171b', 5) } });
   s.cyl(0.5, 0.5, 0.1, 0.24, 0.16, PAL.steel, { metal: true, cap: PAL.steelLight });
@@ -314,6 +336,8 @@ export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
   inserter: { draw: inserterBase, maxZ: 0.5, shadowH: 0.5, anchors: {}, hasFront: false },
   assembler: { draw: assembler, maxZ: 1.8, shadowH: 1.5, anchors: { fan1: [0.9, 0.85, 1.58], fan2: [0.9, 2.15, 1.58], lamp: [2.55, 0.42, 1.55], window: [1.5, 1.5, 0.75] }, hasFront: false },
   generator: { draw: generator, maxZ: 2.8, shadowH: 1.4, anchors: { smoke: [0.6, 0.6, 2.7], lamp: [1.69, 1.42, 0.9], fire: [1.45, 0.95, 0.45] }, hasFront: false },
+  tunnel: { draw: (s) => tunnelPiece(s, false), maxZ: 0.6, shadowH: 0.45, anchors: {}, hasFront: false },
+  tunnel_out: { draw: (s) => tunnelPiece(s, true), maxZ: 0.6, shadowH: 0.45, anchors: {}, hasFront: false, defKind: 'tunnel' },
   splitter: { draw: splitter, maxZ: 0.6, shadowH: 0.3, anchors: { item: [0.55, 0.5, 0.32] }, hasFront: false },
   pole: { draw: pole, maxZ: 2.6, shadowH: 2.4, anchors: { wire: [0.5, 0.5, 2.3] }, hasFront: false },
 };
@@ -327,7 +351,7 @@ export function spriteBounds(w: number, h: number, maxZ: number): { width: numbe
 
 export function registerBuildingArt(atlas: AtlasBuilder): void {
   for (const [kind, art] of Object.entries(ART)) {
-    const def = BUILDING[kind];
+    const def = BUILDING[art.defKind ?? kind];
     for (let r = 0; r < 4; r++) {
       const rot = r as Dir;
       const { w, h } = footprint(def, rot);
