@@ -39,6 +39,7 @@ Known Phase 1 simplifications (honest):
 - ✅ Running costs: drills, furnaces, presses, assemblers and generators charge ¢/min in proportion to measured utilisation (idle = free); shown in Finance, inspector and tooltips (~8% of a basic cell's revenue)
 
 ## Phase 4 — Automation & management 🟡
+- ✅ Blueprints: copy a rectangle of buildings with recipes, filters, arm limits, sensor conditions and on/off state; paste with live ghost preview and cost, rotate in 90° steps, one undo step; tests cover every rotation producing correctly
 - ✅ Machine on/off switch (undoable, saved; switched-off machines draw no fuel or power)
 - ✅ Smart Robotic Arms: item filter + stock limit (keeps a target topped up to N)
 - ✅ Logic Sensor (unlocked by Process Control): reads an item count behind it; holds every machine within 4 tiles while `item < N` / `item > N` is false

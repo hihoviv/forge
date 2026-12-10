@@ -31,6 +31,8 @@ export interface PreviewSpec {
   hover: { x: number; y: number } | null;
   ghosts: Ghost[];
   demolish: Entity[];
+  /** copy-tool selection rectangle */
+  copy?: { x0: number; y0: number; x1: number; y1: number } | null;
   selected: Entity;
   showPorts: boolean;
 }
@@ -534,6 +536,21 @@ export class GameRenderer {
           const mt = w.tf.get(m)!;
           const held = w.logicOff.has(m);
           for (let dy = 0; dy < mt.h; dy++) for (let dx = 0; dx < mt.w; dx++) this.tileOv('tile_line', mt.x + dx, mt.y + dy, held ? 0xe5484d : 0xb48cff, 0.75);
+        }
+    }
+    if (pv.copy) {
+      const c = pv.copy;
+      for (let y = c.y0; y <= c.y1; y++) for (let x = c.x0; x <= c.x1; x++) if (w.inBounds(x, y)) this.tileOv('tile_fill', x, y, 0x5fb4ff, 0.16);
+      // buildings that will be captured (fully inside)
+      const seen = new Set<Entity>();
+      for (let y = c.y0; y <= c.y1; y++)
+        for (let x = c.x0; x <= c.x1; x++) {
+          const e = w.inBounds(x, y) ? w.entityAt(x, y) : 0;
+          if (!e || seen.has(e)) continue;
+          seen.add(e);
+          const t = w.tf.get(e)!;
+          if (t.x < c.x0 || t.y < c.y0 || t.x + t.w - 1 > c.x1 || t.y + t.h - 1 > c.y1) continue;
+          for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_line', t.x + dx, t.y + dy, 0x5fb4ff, 0.9);
         }
     }
     if (pv.hover) this.tileOv('tile_line', pv.hover.x, pv.hover.y, 0xffffff, 0.45);

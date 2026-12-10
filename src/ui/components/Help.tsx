@@ -15,6 +15,7 @@ const KEYS: [string, string][] = [
   ['Ctrl/⌘ + S', 'Save'],
   ['Space', 'Pause / resume'],
   [', and .', 'Slower / faster simulation'],
+  ['Ctrl/⌘ C · V', 'Copy (drag over buildings) · paste the copy (R rotates it)'],
   ['L', 'Logistics (belt flow) overlay'],
   ['O', 'Machine status overlay'],
   ['G', 'Power grid overlay'],

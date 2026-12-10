@@ -38,6 +38,14 @@ export function Toolbar({ game }: { game: Game }) {
           <span className="ico" style={{ transform: `rotate(${game.rot * 90}deg)` }}>➜</span>
           <span>{tool.type === 'build' ? DIR_NAMES[game.rot] : 'Rotate'}</span>
         </button>
+        <button className={'tool ' + (tool.type === 'copy' ? 'on' : '')} onClick={() => game.setTool(tool.type === 'copy' ? { type: 'select' } : { type: 'copy' })} title="Copy — drag over buildings to copy them with their settings (Ctrl/⌘+C)">
+          <span className="ico">⧉</span>
+          <span>Copy</span>
+        </button>
+        <button className={'tool ' + (tool.type === 'paste' ? 'on' : '')} disabled={!game.blueprint} onClick={() => game.setTool(tool.type === 'paste' ? { type: 'select' } : { type: 'paste' })} title="Paste the last copy — R rotates it (Ctrl/⌘+V)">
+          <span className="ico">⎘</span>
+          <span>Paste</span>
+        </button>
         <button className="tool" onClick={() => game.undo()} disabled={!game.history.canUndo} title="Undo (Ctrl/⌘+Z)">
           <span className="ico">↶</span>
           <span>Undo</span>

@@ -63,8 +63,10 @@ export class Input {
       if (!tile) return;
       if (isLineKind(g.tool.kind)) this.dragStart = tile;
       else this.place(tile.x, tile.y);
-    } else if (g.tool.type === 'demolish') {
+    } else if (g.tool.type === 'demolish' || g.tool.type === 'copy') {
       if (tile) this.rectStart = tile;
+    } else if (g.tool.type === 'paste') {
+      if (tile) g.pasteHere();
     } else {
       this.panning = { ...p, button: 0, moved: 0 };
     }
@@ -153,6 +155,12 @@ export class Input {
       this.dragStart = null;
       g.bump();
     }
+    if (this.rectStart && g.tool.type === 'copy') {
+      const a = this.rectStart;
+      this.rectStart = null;
+      if (g.hover) g.copyRect(a, g.hover);
+      g.bump();
+    }
     if (this.rectStart && g.tool.type === 'demolish') {
       const targets = this.demolishTargets();
       g.history.begin();
@@ -161,6 +169,14 @@ export class Input {
       this.rectStart = null;
       g.bump();
     }
+  }
+
+  /** the copy-drag rectangle (inclusive), or the hovered tile */
+  rectTiles(): { x0: number; y0: number; x1: number; y1: number } | null {
+    const g = this.game;
+    if (!g.hover) return null;
+    const a = this.rectStart ?? g.hover, b = g.hover;
+    return { x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) };
   }
 
   /** entities under the demolish cursor / drag rectangle */
@@ -199,6 +215,17 @@ export class Input {
     if (mod && k === 'y') {
       e.preventDefault();
       g.redo();
+      return;
+    }
+    if (mod && k === 'c') {
+      e.preventDefault();
+      g.setTool({ type: 'copy' });
+      return;
+    }
+    if (mod && k === 'v') {
+      e.preventDefault();
+      if (g.blueprint) g.setTool({ type: 'paste' });
+      else g.notify('info', 'Nothing copied yet — Ctrl/⌘+C, then drag over buildings');
       return;
     }
     if (mod && k === 's') {

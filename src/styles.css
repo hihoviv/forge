@@ -258,7 +258,7 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 
 /* ------------------------------------------------ responsive toolbar (clears the minimap) */
 .toolbar { left: 0.8rem; right: calc(236px + 2.6rem); transform: none; justify-content: center; }
-.tools { grid-template-columns: repeat(3, 3.2rem); align-self: stretch; align-content: center; }
+.tools { grid-template-columns: repeat(4, 3.1rem); align-self: stretch; align-content: center; }
 .tool { height: 2.9rem; }
 .catalog { min-width: 0; overflow-x: auto; }
 .bcard { width: clamp(3.1rem, 3.55vw, 5.2rem); height: auto; min-height: 4.6rem; }

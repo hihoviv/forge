@@ -9,11 +9,12 @@ import { footprint } from '../sim/geometry';
 import { serializeWorld } from '../sim/serialize';
 import { Simulation } from '../sim/simulation';
 import { AudioEngine } from '../audio/audio';
+import { blueprintPlacements, captureBlueprint, pasteBlueprint, rotateBlueprint, type Blueprint } from '../sim/blueprint';
 import type { World } from '../sim/world';
 import { buildAtlas, GameRenderer, type Ghost, type OverlayMode } from '../render/renderer';
 import { Input } from '../input/input';
 
-export type Tool = { type: 'select' } | { type: 'build'; kind: string } | { type: 'demolish' };
+export type Tool = { type: 'select' } | { type: 'build'; kind: string } | { type: 'demolish' } | { type: 'copy' } | { type: 'paste' };
 
 export interface Note {
   id: number;
@@ -60,6 +61,8 @@ export class Game {
   private unsub: () => void;
   private destroyed = false;
   readonly audio = new AudioEngine();
+  /** last copied blueprint (paste tool) */
+  blueprint: Blueprint | null = null;
   /** the player dismissed the scenario result dialog */
   scenarioAck = false;
   private audioTimer = 0;
@@ -209,6 +212,11 @@ export class Game {
     else this.setTool({ type: 'build', kind });
   }
   rotate(dir: 1 | -1 = 1): void {
+    if (this.tool.type === 'paste' && this.blueprint) {
+      for (let k = 0; k < (dir === 1 ? 1 : 3); k++) this.blueprint = rotateBlueprint(this.blueprint);
+      this.bump();
+      return;
+    }
     if (this.tool.type === 'select' && this.selected) {
       const t = this.world.tf.get(this.selected);
       if (t && !this.history.rotate(this.selected, ((t.rot + (dir === 1 ? 1 : 3)) & 3) as Dir)) this.notify('warn', 'Not enough room to rotate here');
@@ -219,6 +227,46 @@ export class Game {
     this.selected = e;
     this.bump();
   }
+  copyRect(a: { x: number; y: number }, b: { x: number; y: number }): void {
+    const bp = captureBlueprint(this.world, a.x, a.y, b.x, b.y);
+    if (!bp) {
+      this.notify('info', 'Nothing to copy there — drag over whole buildings');
+      return;
+    }
+    this.blueprint = bp;
+    this.notify('info', `Copied ${bp.items.length} buildings — click to paste, R to rotate, Esc to stop`);
+    this.setTool({ type: 'paste' });
+  }
+  /** the blueprint's top-left tile for the current hover (the cursor sits at its centre) */
+  pasteOrigin(): { x: number; y: number } | null {
+    if (!this.hover || !this.blueprint) return null;
+    return { x: this.hover.x - Math.floor(this.blueprint.w / 2), y: this.hover.y - Math.floor(this.blueprint.h / 2) };
+  }
+  pasteHere(): void {
+    const o = this.pasteOrigin();
+    if (!o || !this.blueprint) return;
+    const cost = this.pasteCost(o.x, o.y);
+    if (!this.world.canAfford(cost)) {
+      this.notify('warn', `Insufficient credits (need ¢${Math.ceil(cost).toLocaleString()})`);
+      this.audio.play('error');
+      return;
+    }
+    const r = pasteBlueprint(this.world, this.history, this.blueprint, o.x, o.y);
+    if (!r.placed) {
+      this.notify('warn', r.reason || 'Nothing could be placed here');
+      this.audio.play('error');
+    } else if (r.skipped) this.notify('info', `Placed ${r.placed} buildings, skipped ${r.skipped} (${r.reason})`);
+    this.bump();
+  }
+  private pasteCost(ox: number, oy: number): number {
+    let cost = 0;
+    for (const p of blueprintPlacements(this.blueprint!, ox, oy)) {
+      const chk = this.world.checkPlacement(p.kind, p.wx, p.wy, p.rot);
+      if (chk.tiles.every((t) => t.ok)) cost += chk.cost;
+    }
+    return cost;
+  }
+
   demolishSelected(): void {
     if (this.selected) this.history.demolish(this.selected);
     this.selected = 0;
@@ -295,6 +343,7 @@ export class Game {
     pv.hover = this.hover;
     pv.ghosts = [];
     pv.demolish = [];
+    pv.copy = null;
     pv.selected = this.selected;
     pv.showPorts = false;
     this.placement = null;
@@ -346,6 +395,26 @@ export class Game {
       }
     } else if (tool.type === 'demolish') {
       pv.demolish = this.input.demolishTargets();
+    } else if (tool.type === 'copy') {
+      pv.copy = this.input.rectTiles();
+    } else if (tool.type === 'paste' && this.blueprint) {
+      const o = this.pasteOrigin();
+      if (o) {
+        const ghosts: Ghost[] = [];
+        let cost = 0, count = 0, reason = '';
+        for (const p of blueprintPlacements(this.blueprint, o.x, o.y)) {
+          const chk = w.checkPlacement(p.kind, p.wx, p.wy, p.rot);
+          const ok = chk.tiles.every((t) => t.ok) && (chk.ok || chk.reason.startsWith('Insufficient'));
+          if (ok) {
+            cost += chk.cost;
+            count++;
+          } else reason ||= chk.reason;
+          ghosts.push({ kind: p.kind, x: p.wx, y: p.wy, rot: p.rot, ok });
+        }
+        pv.ghosts = ghosts;
+        const afford = w.canAfford(cost);
+        this.placement = { cost, ok: count > 0 && afford, reason: afford ? reason : 'Insufficient credits', count, trees: 0, leveled: 0 };
+      }
     }
   }
 
