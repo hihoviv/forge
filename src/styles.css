@@ -302,3 +302,23 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .bcard img { width: clamp(2.6rem, 3.1vw, 3.5rem); height: clamp(2.6rem, 3.1vw, 3.5rem); }
 .heat-legend { position: absolute; right: 0.8rem; bottom: calc(236px + 2.2rem); width: 13rem; padding: 0.45rem 0.6rem; font-size: 0.72rem; z-index: 8; display: flex; flex-direction: column; gap: 0.25rem; }
 .heat-ramp { height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(52,84,160), rgb(46,196,120), rgb(242,193,78), rgb(229,72,77)); }
+.save-pop { width: 20rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.save-pop .row.gap { gap: 0.4rem; }
+.save-pop .grow { flex: 1; }
+.popover-host > button { position: relative; }
+.dot-unsaved { position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); }
+.menu .continue { display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; margin: 0.6rem 0 0.2rem; }
+.menu .continue .muted { color: rgba(255,255,255,0.75); font-weight: 400; }
+.btn.small { font-size: 0.72rem; padding: 0.15rem 0.5rem; cursor: pointer; }
+.topbar .stat-block, .topbar .clock, .topbar button { white-space: nowrap; }
+.save-pop { position: fixed; right: 0.8rem; top: 3.6rem; }
+@media (max-width: 1180px) {
+  .topbar { gap: 0.6rem; padding: 0 0.6rem; }
+  .topbar .lbl { display: none; }
+  .topbar .stat-block.opt { display: none; }
+  .speed button, .tool-group button { padding: 0.3rem 0.4rem; }
+}
+@media (max-width: 860px) {
+  .topbar .mode-chip { display: none; }
+  .topbar .clock .mono { font-size: 0.75rem; }
+}

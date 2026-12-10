@@ -1,3 +1,4 @@
+import { SavePanel } from './SavePanel';
 import { useState } from 'react';
 import type { Game } from '../../game/game';
 import { SPEEDS, DAY_TICKS } from '../../sim/constants';
@@ -27,7 +28,6 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
   const hours = Math.floor(tod * 24), mins = Math.floor((tod * 24 * 60) % 60);
   const isNight = tod < 0.22 || tod > 0.78;
   const unread = game.notes.filter((n) => !n.read).length;
-  const [saving, setSaving] = useState(false);
   const [scale, setScale] = useState(getUiScale());
   const overlay = game.renderer.overlayMode;
   return (
@@ -44,7 +44,7 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
         <span className="k">Net / min</span>
         <span className={'v mono ' + (net >= 0 ? 'pos' : 'neg')}>{net >= 0 ? '+' : ''}{fmtCredits(net)}</span>
       </div>
-      <div className="stat-block" title="Shipment revenue over the last minute">
+      <div className="stat-block opt" title="Shipment revenue over the last minute">
         <span className="k">Revenue / min</span>
         <span className="v mono">{fmtCredits(rev)}</span>
       </div>
@@ -63,14 +63,14 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
       </div>
       <div className="spacer" />
       <div className="tool-group">
-        <button className={overlay === 'logistics' ? 'on' : ''} onClick={() => game.setOverlay('logistics')} title="Logistics overlay (L): belt flow & congestion">⇄ Flow</button>
-        <button className={overlay === 'status' ? 'on' : ''} onClick={() => game.setOverlay('status')} title="Machine status overlay (O)">◉ Status</button>
-        <button className={overlay === 'power' ? 'on' : ''} onClick={() => game.setOverlay('power')} title="Power grid overlay (G): pole coverage & connections">⚡ Power</button>
-        <button className={overlay === 'heat' ? 'on' : ''} onClick={() => game.setOverlay('heat')} title="Utilisation heatmap: machines and belts coloured by how busy they were over the last minute (blue idle → red saturated)">▦ Heat</button>
-        <button className={panel === 'stats' ? 'on' : ''} onClick={() => toggle('stats')} title="Production statistics (P)">▤ Stats</button>
+        <button className={overlay === 'logistics' ? 'on' : ''} onClick={() => game.setOverlay('logistics')} title="Logistics overlay (L): belt flow & congestion">⇄<span className="lbl"> Flow</span></button>
+        <button className={overlay === 'status' ? 'on' : ''} onClick={() => game.setOverlay('status')} title="Machine status overlay (O)">◉<span className="lbl"> Status</span></button>
+        <button className={overlay === 'power' ? 'on' : ''} onClick={() => game.setOverlay('power')} title="Power grid overlay (G): pole coverage & connections">⚡<span className="lbl"> Power</span></button>
+        <button className={overlay === 'heat' ? 'on' : ''} onClick={() => game.setOverlay('heat')} title="Utilisation heatmap: machines and belts coloured by how busy they were over the last minute (blue idle → red saturated)">▦<span className="lbl"> Heat</span></button>
+        <button className={panel === 'stats' ? 'on' : ''} onClick={() => toggle('stats')} title="Production statistics (P)">▤<span className="lbl"> Stats</span></button>
         {game.world.mode === 'career' && (
           <button className={panel === 'contracts' ? 'on' : ''} onClick={() => toggle('contracts')} title="Contracts (C)">
-            ✎ Contracts{game.world.contracts.active.length ? ` ${game.world.contracts.active.length}` : ''}
+            ✎<span className="lbl"> Contracts</span>{game.world.contracts.active.length ? ` ${game.world.contracts.active.length}` : ''}
           </button>
         )}
         <button className={panel === 'research' ? 'on' : ''} onClick={() => toggle('research')} title="Research (T)">
@@ -81,17 +81,12 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
         <button className={panel === 'notes' ? 'on' : ''} onClick={() => toggle('notes')} title="Notification centre (N)">
           🔔{unread > 0 && <span className="badge">{unread}</span>}
         </button>
-        <button
-          onClick={async () => {
-            setSaving(true);
-            await game.save();
-            setSaving(false);
-          }}
-          title="Save (Ctrl/⌘+S)"
-          disabled={saving}
-        >
-          {saving ? '…' : '💾'}
-        </button>
+        <div className="popover-host">
+          <button className={panel === 'save' ? 'on' : ''} onClick={() => toggle('save')} title="Save, save as, export (Ctrl/⌘+S saves quickly)">
+            💾{game.unsaved && <span className="dot-unsaved" />}
+          </button>
+          {panel === 'save' && <SavePanel game={game} onClose={() => toggle('save')} />}
+        </div>
         <button className={panel === 'help' ? 'on' : ''} onClick={() => toggle('help')} title="Keyboard shortcuts (H)">?</button>
         <div className="popover-host">
           <button className={panel === 'settings' ? 'on' : ''} onClick={() => toggle('settings')} title="Settings">⚙</button>
@@ -132,12 +127,21 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
               <button className="btn wide" onClick={() => { game.showPerf = !game.showPerf; game.bump(); }}>{game.showPerf ? 'Hide' : 'Show'} (F3)</button>
               <div className="label">Session</div>
               <button
-                className="btn wide danger"
-                onClick={() => {
-                  if (confirm('Return to the title screen? Unsaved progress will be lost.')) onExit();
+                className="btn wide"
+                onClick={async () => {
+                  await game.save();
+                  onExit();
                 }}
               >
-                Exit to title
+                Save &amp; exit to title
+              </button>
+              <button
+                className="btn wide danger"
+                onClick={() => {
+                  if (!game.unsaved || confirm('Exit without saving? Changes since your last save will be lost.')) onExit();
+                }}
+              >
+                Exit without saving
               </button>
             </div>
           )}

@@ -2,7 +2,8 @@ import { Application } from 'pixi.js';
 import { DX, DY, type Dir, type Entity } from '../core/types';
 import { BUILDING, isBeltKind, isLineKind } from '../data/buildings';
 import { MILESTONES } from '../data/milestones';
-import { writeSave } from '../persistence/saves';
+import { AUTOSAVE_SUFFIX, exportSave, writeSave } from '../persistence/saves';
+import { getAutosaveMinutes } from '../ui/settings';
 import { History } from '../sim/commands';
 import { SPEEDS } from '../sim/constants';
 import { footprint } from '../sim/geometry';
@@ -58,6 +59,21 @@ export class Game {
   showPerf = false;
   saveName: string;
   lastSaved = 0;
+  /** world tick at the last save (manual or auto); used for the "unsaved" marker and autosave */
+  savedTick = 0;
+  /** something changed since the last save */
+  get unsaved(): boolean {
+    return this.world.tick - this.savedTick > 60 || this.editsSinceSave > 0;
+  }
+  private editsSinceSave = 0;
+  private autosaveTimer = 0;
+  lastAutosave = 0;
+  private beforeUnload = (e: BeforeUnloadEvent) => {
+    if (this.unsaved && this.world.tick > 600) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  };
   private unsub: () => void;
   private destroyed = false;
   readonly audio = new AudioEngine();
@@ -78,6 +94,7 @@ export class Game {
         this.notify(ev.level, ev.text, ev.x, ev.y);
         if (ev.level === 'warn') this.audio.play('warn');
       }
+      if (ev.type === 'built' || ev.type === 'removed') this.editsSinceSave++;
       if (ev.type === 'built') this.audio.play(world.belts.has(ev.e) ? 'belt' : 'place', ev.e && world.tf.get(ev.e) ? Math.sqrt(world.tf.get(ev.e)!.w * world.tf.get(ev.e)!.h) / 2 : 1);
       if (ev.type === 'removed') this.audio.play('demolish', Math.sqrt(ev.w * ev.h) / 2);
       if (ev.type === 'milestone') this.audio.play('milestone');
@@ -86,6 +103,9 @@ export class Game {
       if (ev.type === 'removed' && ev.e === this.selected) this.selected = 0;
       if (ev.type === 'milestone') this.bump();
     });
+    this.savedTick = this.world.tick;
+    window.addEventListener('beforeunload', this.beforeUnload);
+    this.autosaveTimer = window.setInterval(() => void this.autosave(), 15_000);
   }
 
   private mounting: Promise<void> | null = null;
@@ -134,6 +154,8 @@ export class Game {
   destroy(): void {
     this.destroyed = true;
     this.unsub();
+    window.removeEventListener('beforeunload', this.beforeUnload);
+    clearInterval(this.autosaveTimer);
     window.removeEventListener('pointerdown', this.unlockAudio);
     window.removeEventListener('keydown', this.unlockAudio);
     this.audio.destroy();
@@ -193,7 +215,7 @@ export class Game {
     this.bump();
   }
   /** which HUD panel is open (owned here so any part of the UI can open one) */
-  panel: 'stats' | 'help' | 'notes' | 'settings' | 'research' | 'contracts' | null = null;
+  panel: 'stats' | 'help' | 'notes' | 'settings' | 'research' | 'contracts' | 'save' | null = null;
   setPanel(p: Game['panel']): void {
     this.panel = p;
     this.bump();
@@ -302,11 +324,36 @@ export class Game {
   }
 
   async save(name = this.saveName): Promise<void> {
+    name = name.trim() || this.saveName;
     const t0 = performance.now();
-    await writeSave(serializeWorld(this.world, name));
+    try {
+      await writeSave(serializeWorld(this.world, name));
+    } catch (e) {
+      this.notify('warn', `Save failed: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
     this.saveName = name;
     this.lastSaved = Date.now();
+    this.savedTick = this.world.tick;
+    this.editsSinceSave = 0;
     this.notify('good', `Saved “${name}” (${Math.round(performance.now() - t0)} ms)`);
+  }
+  /** periodic background save into "<name> (autosave)"; never overwrites the player's own slot */
+  async autosave(force = false): Promise<void> {
+    const min = getAutosaveMinutes();
+    if (this.destroyed || (!force && (!min || !this.unsaved || Date.now() - Math.max(this.lastAutosave, this.lastSaved) < min * 60_000))) return;
+    if (this.world.tick < 600) return; // nothing worth keeping in the first 10 seconds
+    try {
+      await writeSave(serializeWorld(this.world, this.saveName + AUTOSAVE_SUFFIX));
+      this.lastAutosave = Date.now();
+      this.bump();
+    } catch {
+      /* storage full or unavailable: the manual save will report it */
+    }
+  }
+  exportFile(): void {
+    exportSave(serializeWorld(this.world, this.saveName));
+    this.notify('good', `Exported “${this.saveName}” as a file`);
   }
 
   // ------------------------------------------------------------------ placement preview

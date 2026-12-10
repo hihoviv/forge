@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { deleteSave, listSaves, type SaveMeta } from '../../persistence/saves';
+import { deleteSave, exportSave, importSave, listSaves, readSave, validateSave, type SaveMeta } from '../../persistence/saves';
+import { SAVE_VERSION } from '../../sim/serialize';
 import type { GameMode } from '../../sim/world';
 import { buildingIconUrl } from '../icons';
 import { fmtCredits, fmtTime } from '../format';
@@ -10,7 +11,25 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
   const [mode, setMode] = useState<GameMode>('career');
   const [saves, setSaves] = useState<SaveMeta[] | null>(null);
 
+  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const refresh = () => listSaves().then(setSaves).catch(() => setSaves([]));
+  const onImport = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      const err = validateSave(data, SAVE_VERSION);
+      if (err) {
+        setImportMsg({ ok: false, text: err });
+        return;
+      }
+      const name = await importSave(data);
+      setImportMsg({ ok: true, text: `Imported “${name}”` });
+      refresh();
+    } catch {
+      setImportMsg({ ok: false, text: 'That file could not be read as a FORGE save' });
+    }
+  };
+  const latest = saves?.[0];
   useEffect(() => {
     refresh();
   }, []);
@@ -25,6 +44,11 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
       <div className="menu-card">
         <div className="logo big">FORGE</div>
         <div className="tagline">Industrial automation</div>
+        {latest && (
+          <button className="btn primary wide continue" onClick={() => onLoad(latest.name)}>
+            Continue ▸ <span className="muted small">{latest.name} · {new Date(latest.savedAt).toLocaleString()}</span>
+          </button>
+        )}
         <div className="menu-section">
           <div className="label">Mode</div>
           <div className="seg">
@@ -66,9 +90,16 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
           </div>
         </div>
         <div className="menu-section">
-          <div className="label">Saved factories</div>
+          <div className="row between">
+            <div className="label">Saved factories</div>
+            <label className="btn ghost small" title="Load a .forge.json file exported from FORGE">
+              ⇧ Import file
+              <input type="file" accept=".json,application/json" hidden onChange={(e) => { void onImport(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+          </div>
+          {importMsg && <div className={importMsg.ok ? 'pos small' : 'neg small'}>{importMsg.text}</div>}
           {saves === null && <div className="muted">Reading saves…</div>}
-          {saves?.length === 0 && <div className="muted">No saves yet. Press Ctrl/⌘+S in game.</div>}
+          {saves?.length === 0 && <div className="muted">No saves yet. Press Ctrl/⌘+S in game, or import a file.</div>}
           <div className="save-list">
             {saves?.map((s) => (
               <div key={s.name} className="save-row">
@@ -78,6 +109,16 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
                     {s.mode} · {s.buildings} buildings · {fmtTime(s.tick / 60)} played{s.credits !== null ? ` · ${fmtCredits(s.credits)}` : ''}
                   </span>
                   <span className="muted small">{new Date(s.savedAt).toLocaleString()}</span>
+                </button>
+                <button
+                  className="btn ghost"
+                  title="Export as a file"
+                  onClick={async () => {
+                    const f = await readSave(s.name);
+                    if (f) exportSave(f);
+                  }}
+                >
+                  ⇩
                 </button>
                 <button
                   className="btn ghost danger"

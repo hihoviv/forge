@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Game } from './game/game';
 import { createWorld, loadWorld } from './game/newGame';
-import { readSave } from './persistence/saves';
+import { AUTOSAVE_SUFFIX, readSave } from './persistence/saves';
 import type { GameMode } from './sim/world';
 import { Menu } from './ui/components/Menu';
 import { GameView } from './ui/components/GameView';
@@ -46,7 +46,8 @@ export function App() {
       const save = await readSave(name);
       if (!save) throw new Error('Save not found');
       const world = await loadWorld(save);
-      setScreen({ s: 'game', game: new Game(world, name) });
+      // keep saving into the player's own slot when they continue from an autosave
+      setScreen({ s: 'game', game: new Game(world, name.endsWith(AUTOSAVE_SUFFIX) ? name.slice(0, -AUTOSAVE_SUFFIX.length) : name) });
     } catch (e) {
       setScreen({ s: 'error', text: String(e) });
     }

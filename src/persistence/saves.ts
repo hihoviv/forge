@@ -49,3 +49,36 @@ export async function listSaves(): Promise<SaveMeta[]> {
     .map((f) => ({ name: f.name, savedAt: f.savedAt, mode: f.mode, tick: f.tick, credits: f.credits, buildings: f.entities.length }))
     .sort((a, b) => b.savedAt - a.savedAt);
 }
+
+export const AUTOSAVE_SUFFIX = ' (autosave)';
+
+/** Download a save as a portable .forge.json file. */
+export function exportSave(save: SaveFile): void {
+  const blob = new Blob([JSON.stringify(save)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${save.name.replace(/[^\w\- ]+/g, '').trim() || 'factory'}.forge.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Check that parsed JSON looks like a FORGE save. Returns an error message or null. */
+export function validateSave(x: unknown, version: number): string | null {
+  if (!x || typeof x !== 'object') return 'Not a FORGE save file';
+  const s = x as Partial<SaveFile>;
+  if (typeof s.version !== 'number' || typeof s.seed !== 'number' || !Array.isArray(s.entities) || typeof s.name !== 'string') return 'Not a FORGE save file';
+  if (s.version !== version) return `This save is from a different version of FORGE (v${s.version}, this game reads v${version})`;
+  return null;
+}
+
+/** Store an imported save, renaming it if the name is taken. Returns the name used. */
+export async function importSave(save: SaveFile): Promise<string> {
+  const names = new Set((await listSaves()).map((s) => s.name));
+  let name = save.name, n = 2;
+  while (names.has(name)) name = `${save.name} (${n++})`;
+  await writeSave({ ...save, name });
+  return name;
+}
