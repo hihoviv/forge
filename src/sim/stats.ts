@@ -32,6 +32,10 @@ export class Stats {
   destroyedTotal: Record<string, number> = {};
   revenueTotal = 0;
   expenseTotal = 0;
+  /** lifetime running costs (also included in expenseTotal) */
+  upkeepTotal = 0;
+  readonly upkeepHist = new Float64Array(HISTORY_SECONDS);
+  private curUpkeep = 0;
 
   /** material flow edges "from>to" for the current second, plus the last 60 one-second buckets */
   private flowCur = new Map<string, number>();
@@ -93,6 +97,16 @@ export class Stats {
     this.curExpense += value;
     this.expenseTotal += value;
   }
+  /** machine running costs (spending that is not construction) */
+  upkeep(value: number): void {
+    this.curExpense += value;
+    this.expenseTotal += value;
+    this.curUpkeep += value;
+    this.upkeepTotal += value;
+  }
+  upkeepPerMin(): number {
+    return this.sumLast(this.upkeepHist, 60);
+  }
   refund(value: number): void {
     this.curExpense -= value;
     this.expenseTotal -= value;
@@ -117,6 +131,8 @@ export class Stats {
     this.creditsHist[this.head] = credits;
     this.revenueHist[this.head] = this.curRevenue;
     this.expenseHist[this.head] = this.curExpense;
+    this.upkeepHist[this.head] = this.curUpkeep;
+    this.curUpkeep = 0;
     this.flowHist.push(this.flowCur);
     if (this.flowHist.length > 60) this.flowHist.shift();
     this.flowCur = new Map();
@@ -200,9 +216,10 @@ export class Stats {
       destroyedTotal: this.destroyedTotal,
       revenueTotal: this.revenueTotal,
       expenseTotal: this.expenseTotal,
+      upkeepTotal: this.upkeepTotal,
     };
   }
-  load(d: ReturnType<Stats['serialize']>): void {
-    Object.assign(this, d);
+  load(d: Partial<ReturnType<Stats['serialize']>>): void {
+    Object.assign(this, { upkeepTotal: 0 }, d);
   }
 }

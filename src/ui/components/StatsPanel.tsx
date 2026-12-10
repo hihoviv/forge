@@ -172,6 +172,10 @@ function Finance({ game }: { game: Game }) {
           <span className="v mono neg">{fmtCredits(st.expensePerMin())}</span>
         </div>
         <div className="kpi">
+          <span className="k">Running costs / min</span>
+          <span className="v mono neg">{fmtCredits(st.upkeepPerMin())}</span>
+        </div>
+        <div className="kpi">
           <span className="k">Lifetime revenue</span>
           <span className="v mono">{fmtCredits(st.revenueTotal)}</span>
         </div>

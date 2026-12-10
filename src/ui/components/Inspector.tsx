@@ -422,6 +422,16 @@ export function Inspector({ game }: { game: Game }) {
         </div>
       )}
 
+      {w.mode === 'career' && def.upkeep ? (
+        <div className="muted small pad-x">
+          Running cost ¢{def.upkeep}/min at full load
+          {(() => {
+            const u = c?.util ?? d?.util ?? gen?.util;
+            return u ? ` · now ≈ ¢${(def.upkeep * utilisation(u)).toFixed(1)}/min` : '';
+          })()}
+        </div>
+      ) : null}
+
       <div className="actions">
         {switchable && (
           <button

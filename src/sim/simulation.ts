@@ -6,6 +6,7 @@ import { powerSecond, powerSystem } from './systems/power';
 import { splitterSecond, splitterSystem } from './systems/splitters';
 import { tunnelSystem } from './systems/tunnels';
 import { sensorSystem } from './systems/sensors';
+import { upkeepSecond } from './systems/upkeep';
 import { contractsSecond } from './contracts';
 import { crafterSystem, drillSystem, machineSecond, outputSystem } from './systems/machines';
 import type { World } from './world';
@@ -24,6 +25,7 @@ export function tickWorld(w: World): void {
   w.tick++;
   if (w.tick % TICK_RATE === 0) {
     beltSecond(w);
+    upkeepSecond(w, TICK_RATE);
     machineSecond(w, TICK_RATE);
     powerSecond(w, TICK_RATE);
     splitterSecond(w);

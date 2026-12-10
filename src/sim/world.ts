@@ -179,6 +179,12 @@ export class World {
     this.credits += value;
   }
   /** return previously spent credits (demolition, cancelled research) */
+  /** running costs may take the balance below zero; construction is then blocked until it recovers */
+  payUpkeep(value: number): void {
+    if (this.mode === 'sandbox' || value <= 0) return;
+    this.credits -= value;
+    this.stats.upkeep(value);
+  }
   earnRefund(value: number): void {
     if (this.mode === 'sandbox') return;
     this.credits += value;

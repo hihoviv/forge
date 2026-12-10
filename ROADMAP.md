@@ -36,7 +36,7 @@ Known Phase 1 simplifications (honest):
 - ✅ Research tree (10 projects, 5 tiers): credits + sample items delivered to R&D Labs; unlocks buildings, recipes, +25% mining, +20% crafting; locked cards in the toolbar open the tree
 - ✅ Dynamic market: each unit sold depresses that item's price (0.04%/unit, floor 35%), recovery τ = 150 s; Market tab; realised price per product
 - ✅ Contracts: 3 rotating offers sized to the factory, ≤2 active, terminal deliveries count first, premium reward or 50% partial pay on expiry
-- ⬜ Maintenance and running costs
+- ✅ Running costs: drills, furnaces, presses, assemblers and generators charge ¢/min in proportion to measured utilisation (idle = free); shown in Finance, inspector and tooltips (~8% of a basic cell's revenue)
 
 ## Phase 4 — Automation & management 🟡
 - ✅ Machine on/off switch (undoable, saved; switched-off machines draw no fuel or power)

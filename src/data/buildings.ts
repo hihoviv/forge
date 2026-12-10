@@ -44,6 +44,8 @@ export interface BuildingDef {
   /** logic sensor: controls switchable machines within `range` tiles */
   sensor?: { range: number };
   seller?: true;
+  /** running cost in credits per minute at full load (career) */
+  upkeep?: number;
   /** visual: emits smoke when working */
   chimney?: boolean;
 }
@@ -134,6 +136,7 @@ export const BUILDINGS: BuildingDef[] = [
     w: 3,
     h: 3,
     cost: 600,
+    upkeep: 6,
     hotkey: '3',
     description: 'Mines the ore deposit beneath its 3×3 footprint, one unit every 2 s. Outputs through its front port.',
     inputs: [],
@@ -147,6 +150,7 @@ export const BUILDINGS: BuildingDef[] = [
     w: 2,
     h: 3,
     cost: 400,
+    upkeep: 4,
     hotkey: '4',
     description: 'Burns coal to smelt ore into ingots. Selects its recipe from whatever ore arrives. 90 kW.',
     inputs: [
@@ -164,6 +168,7 @@ export const BUILDINGS: BuildingDef[] = [
     w: 2,
     h: 3,
     cost: 900,
+    upkeep: 6,
     hotkey: '5',
     description: 'Stamps ingots into plates, gears and wire. Choose a recipe in the inspector. Burns coal, 75 kW.',
     inputs: [
@@ -180,6 +185,7 @@ export const BUILDINGS: BuildingDef[] = [
     w: 3,
     h: 3,
     cost: 1600,
+    upkeep: 18,
     hotkey: '0',
     description: 'Electric. Assembles components (circuits, motors, frames, displays) from up to three ingredients. Draws 150 kW from a powered pole.',
     inputs: [
@@ -198,6 +204,7 @@ export const BUILDINGS: BuildingDef[] = [
     w: 2,
     h: 2,
     cost: 1800,
+    upkeep: 20,
     hotkey: '8',
     description: 'Burns coal to supply up to 900 kW to its power network. Burns only what the network draws. Accepts fuel on every side.',
     inputs: [],

@@ -62,6 +62,7 @@ export function Toolbar({ game }: { game: Game }) {
                       {!unlocked && <span className="neg small">Requires research: {researchFor('building', b.id)?.name} — click to open Research</span>}
                       <span className="muted small">
                         {b.w}×{b.h} tiles · hotkey {b.hotkey}
+                        {b.upkeep && game.world.mode === 'career' ? ` · runs ¢${b.upkeep}/min` : ''}
                       </span>
                     </div>
                   </button>
