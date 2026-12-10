@@ -66,6 +66,7 @@ export function HelpOverlay({ onClose, onTutorial }: { onClose: () => void; onTu
             <li><b>Fluids</b>: drag <b>Pipes</b> (I) from an <b>Offshore Pump</b> (V, on a shore) or an <b>Oil Pumpjack</b> (E, on a dark oil seep) to a <b>Refinery</b> (Z). Everything joined by pipe shares one pool of a single fluid.</li>
             <li>A <b>Logic Sensor</b> (Y) reads a stock level behind it and pauses machines within 4 tiles while its condition is false.</li>
             <li>A <b>Belt Splitter</b> (J) divides a belt three ways; give it a filter to sort one item out of a mixed belt.</li>
+            <li>Copy (⧉) a working layout, then open the <b>Library</b> (▤) to save it by name and paste it again in any game.</li>
             <li><b>Statistics → Planner</b> works out the machines, drills, coal, power, build cost and payback for any product at a target rate.</li>
             <li>Watch the top bar for <b>market events</b>: a boom (▲) raises one product's price for a few minutes, a glut (▼) lowers it.</li>
             <li>The end goal: research <b>Robotics</b>, build the <b>Grand Observatory</b> and deliver its four construction stages.</li>
