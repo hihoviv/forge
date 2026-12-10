@@ -6,20 +6,23 @@ export interface Stack {
 export interface RecipeDef {
   id: string;
   name: string;
-  category: 'smelting' | 'pressing' | 'assembly';
+  category: 'smelting' | 'pressing' | 'assembly' | 'refining';
+  /** fluid drawn from the machine's pipe network when a craft starts */
+  fluidIn?: Stack;
   /** seconds at crafting speed 1 */
   time: number;
   inputs: Stack[];
   outputs: Stack[];
 }
 
-const r = (id: string, name: string, category: RecipeDef['category'], time: number, inputs: [string, number][], outputs: [string, number][]): RecipeDef => ({
+const r = (id: string, name: string, category: RecipeDef['category'], time: number, inputs: [string, number][], outputs: [string, number][], fluidIn?: [string, number]): RecipeDef => ({
   id,
   name,
   category,
   time,
   inputs: inputs.map(([item, amount]) => ({ item, amount })),
   outputs: outputs.map(([item, amount]) => ({ item, amount })),
+  ...(fluidIn ? { fluidIn: { item: fluidIn[0], amount: fluidIn[1] } } : {}),
 });
 
 export const RECIPES: RecipeDef[] = [
@@ -46,10 +49,17 @@ export const RECIPES: RecipeDef[] = [
   r('asm_motor', 'Electric Motor', 'assembly', 6, [['iron_gear', 1], ['iron_plate', 1], ['copper_wire', 4]], [['motor', 1]]),
   r('asm_frame', 'Reinforced Frame', 'assembly', 6, [['iron_plate', 4], ['stone_brick', 2]], [['frame', 1]]),
   r('asm_display', 'Display Panel', 'assembly', 8, [['glass', 1], ['circuit', 1], ['aluminum_sheet', 1]], [['display', 1]]),
+  // alternates: cheaper routes that need the oil / water chains
+  r('asm_circuit_plastic', 'Circuit Board (plastic)', 'assembly', 3, [['plastic', 1], ['copper_wire', 3]], [['circuit', 1]]),
+  r('asm_frame_concrete', 'Reinforced Frame (concrete)', 'assembly', 5, [['iron_plate', 3], ['concrete', 2]], [['frame', 1]]),
   r('asm_heat_sink', 'Heat Sink', 'assembly', 4, [['aluminum_sheet', 1], ['copper_plate', 2]], [['heat_sink', 1]]),
   r('asm_control_unit', 'Control Unit', 'assembly', 10, [['circuit', 2], ['optical_fiber', 2], ['heat_sink', 1]], [['control_unit', 1]]),
   r('asm_servo', 'Servo Drive', 'assembly', 10, [['motor', 1], ['magnet', 2], ['steel_gear', 2]], [['servo', 1]]),
   r('asm_robot', 'Robotic Unit', 'assembly', 20, [['frame', 1], ['servo', 2], ['control_unit', 1]], [['robot', 1]]),
+
+  r('refine_plastic', 'Plastic Pellets', 'refining', 5, [['coal', 1]], [['plastic', 2]], ['crude_oil', 40]),
+  r('refine_solid_fuel', 'Solid Fuel', 'refining', 3, [], [['solid_fuel', 1]], ['crude_oil', 30]),
+  r('mix_concrete', 'Concrete Block', 'refining', 4, [['stone', 2], ['sand', 1]], [['concrete', 2]], ['water', 40]),
 ];
 
 export const RECIPE: Record<string, RecipeDef> = Object.fromEntries(RECIPES.map((x) => [x.id, x]));

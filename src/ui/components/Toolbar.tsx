@@ -1,6 +1,7 @@
 import { researchFor } from '../../data/research';
 import type { Game } from '../../game/game';
-import { BUILDINGS } from '../../data/buildings';
+import { useEffect, useState } from 'react';
+import { BUILDING, BUILDINGS } from '../../data/buildings';
 import { DIR_NAMES } from '../../core/types';
 import { buildingIconUrl } from '../icons';
 import { fmtCredits } from '../format';
@@ -10,11 +11,18 @@ const CATS: [string, string][] = [
   ['extraction', 'Extraction'],
   ['production', 'Production'],
   ['power', 'Power'],
+  ['fluids', 'Fluids'],
   ['storage', 'Storage & Trade'],
 ];
 
 export function Toolbar({ game }: { game: Game }) {
   const tool = game.tool;
+  const [cat, setCat] = useState('logistics');
+  // follow the selected building (hotkeys can pick one from another tab)
+  const toolKind = tool.type === 'build' ? tool.kind : null;
+  useEffect(() => {
+    if (toolKind) setCat(BUILDING[toolKind].category);
+  }, [toolKind]);
   return (
     <div className="toolbar">
       <div className="tools">
@@ -40,9 +48,15 @@ export function Toolbar({ game }: { game: Game }) {
         </button>
       </div>
       <div className="catalog">
-        {CATS.map(([cat, label]) => (
+        <div className="cat-tabs" role="tablist">
+          {CATS.map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={cat === id} className={'cat-tab ' + (cat === id ? 'on' : '')} onClick={() => setCat(id)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {[cat].map((cat) => (
           <div key={cat} className="cat">
-            <div className="cat-label">{label}</div>
             <div className="cat-items">
               {BUILDINGS.filter((b) => b.category === cat).map((b) => {
                 const on = tool.type === 'build' && tool.kind === b.id;

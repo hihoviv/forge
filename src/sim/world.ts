@@ -6,6 +6,7 @@ import { RECIPE } from '../data/recipes';
 import { RESOURCE_BY_INDEX } from '../data/resources';
 import { LOCKED_BUILDINGS, LOCKED_RECIPES, RESEARCH_BY_ID, researchFor } from '../data/research';
 import type { ScenarioState } from './scenario';
+import { fluidsTouching, netFor, newFluidState, oilUnder, rebuildFluids, returnFluid, type FluidC, type FluidState } from './systems/fluids';
 import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform, TunnelC, SensorC } from './components';
 import type { PowerState } from './systems/power';
 import { newContractState, type ContractState } from './contracts';
@@ -72,6 +73,7 @@ export class World {
   readonly splitters = this.reg.store<SplitterC>('splitter');
   readonly tunnels = this.reg.store<TunnelC>('tunnel');
   readonly sensors = this.reg.store<SensorC>('sensor');
+  readonly fluids = this.reg.store<FluidC>('fluid');
 
   credits: number;
   tick = 0;
@@ -96,6 +98,8 @@ export class World {
   scenario: ScenarioState | null = null;
   /** machines switched off by the player */
   disabled = new Set<Entity>();
+  fluidNet: FluidState = newFluidState();
+  fluidDirty = false;
   /** machines currently held by a logic sensor (recomputed by sensorSystem) */
   logicOff = new Set<Entity>();
 
@@ -136,6 +140,9 @@ export class World {
   // ---------------------------------------------------------------- tiles
   inBounds(x: number, y: number): boolean {
     return x >= 0 && y >= 0 && x < this.size && y < this.size;
+  }
+  isWater(x: number, y: number): boolean {
+    return this.terrain.height[this.idx(x, y)] === H_WATER;
   }
   idx(x: number, y: number): number {
     return y * this.size + x;
@@ -239,6 +246,26 @@ export class World {
       reason = 'No mineable deposit under the drill';
       for (const t of tiles) t.ok = false;
     }
+    if (!reason && def.fluid) {
+      const blockAll = (why: string) => {
+        reason = why;
+        for (const t of tiles) t.ok = false;
+      };
+      if (def.fluid.role === 'pumpjack' && oilUnder(this, x, y, w, h) === 0) blockAll('Place the pumpjack over a crude oil seep');
+      else if (def.fluid.role === 'pump') {
+        let wet = false;
+        for (let dy = -1; dy <= h; dy++)
+          for (let dx = -1; dx <= w; dx++)
+            if ((dx < 0 || dx >= w) !== (dy < 0 || dy >= h) && this.inBounds(x + dx, y + dy) && this.isWater(x + dx, y + dy)) wet = true;
+        if (!wet) blockAll('An offshore pump must touch water');
+      }
+      if (!reason) {
+        const touching = fluidsTouching(this, tiles, ignore);
+        const names = [...touching].map((f) => ITEM[f].name);
+        if (touching.size > 1) blockAll(`Would mix ${names.join(' and ')} — keep the networks apart`);
+        else if (def.fluid.output && touching.size === 1 && !touching.has(def.fluid.output)) blockAll(`That pipe network already holds ${names[0]}`);
+      }
+    }
     const cost = def.cost + trees * TREE_CLEAR_COST + leveled * LEVEL_COST;
     if (!reason && !this.canAfford(cost)) reason = `Insufficient credits (need ¢${cost.toLocaleString()})`;
     return { ok: reason === '', reason, cost, trees, level, leveled, tiles };
@@ -293,6 +320,10 @@ export class World {
       this.tunnels.set(e, { dir: rot, mode: 'in', partner: 0, items: [], pos: [] });
       // when restoring a save (explicit id) the saved pairing is applied instead
       if (id === undefined) this.pairTunnel(e);
+    }
+    if (def.fluid) {
+      this.fluids.set(e, { fluid: null, amount: 0, acc: 0, status: 'idle', produced: 0, busy: 0 });
+      this.fluidDirty = true;
     }
     if (def.sensor) this.sensors.set(e, { dir: rot, item: null, op: '<', threshold: 50, value: 0, out: true });
     if (def.splitter) this.splitters.set(e, { dir: rot, buf: [], cursor: 0, filter: null, movedAcc: 0, moved: 0, lastMove: -1e9 });
@@ -363,6 +394,12 @@ export class World {
     if (s) for (const [k, n] of Object.entries(s.items)) add(k, n);
     const ins = this.inserters.get(e);
     if (ins?.held) add(ins.held, 1);
+    // a network's pool is reported once, by its lowest-id member
+    if (this.fluids.has(e)) {
+      if (this.fluidDirty) rebuildFluids(this);
+      const net = netFor(this, e);
+      if (net && net.members[0] === e && net.fluid) add(net.fluid, net.amount);
+    }
     return out;
   }
 
@@ -389,6 +426,19 @@ export class World {
       }
     }
     const { kind, x, y, w, h } = t;
+    if (this.fluids.has(e)) {
+      // the building's share of its network's fluid is lost with it
+      if (this.fluidDirty) rebuildFluids(this);
+      const net = netFor(this, e);
+      if (net && net.fluid && net.amount > 0) {
+        const share = Math.floor((net.amount * BUILDING[kind].fluid!.cap) / net.cap);
+        if (share > 0) {
+          this.stats.destroyed(net.fluid, share);
+          net.amount -= share;
+        }
+      }
+      this.fluidDirty = true;
+    }
     this.disabled.delete(e);
     this.logicOff.delete(e);
     this.reg.destroy(e);
@@ -423,6 +473,7 @@ export class World {
     if (ins) ins.dir = rot;
     const sn = this.sensors.get(e);
     if (sn) sn.dir = rot;
+    if (this.fluids.has(e)) this.fluidDirty = true;
     const sp = this.splitters.get(e);
     if (sp) sp.dir = rot;
     this.topologyDirty = true;
@@ -575,11 +626,21 @@ export class World {
     if (c.working) {
       // abandon the in-progress craft: refund its ingredients too
       const old = c.recipe ? RECIPE[c.recipe] : null;
-      if (old)
+      if (old) {
         for (const s of old.inputs) {
           c.outputs[s.item] = (c.outputs[s.item] ?? 0) + s.amount;
           this.stats.unconsumed(s.item, s.amount, old.outputs[0].item);
         }
+        if (old.fluidIn) {
+          // fluid goes back into the pipes if there is room; whatever does not fit is vented
+          const back = returnFluid(this, e, old.fluidIn.item, old.fluidIn.amount);
+          if (back > 0) this.stats.unconsumed(old.fluidIn.item, back, old.outputs[0].item);
+          if (back < old.fluidIn.amount) {
+            this.stats.unconsumed(old.fluidIn.item, old.fluidIn.amount - back, old.outputs[0].item);
+            this.stats.destroyed(old.fluidIn.item, old.fluidIn.amount - back);
+          }
+        }
+      }
     }
     c.inputs = {};
     c.working = false;

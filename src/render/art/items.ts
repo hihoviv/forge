@@ -45,6 +45,27 @@ export function paintItem(ctx: CanvasRenderingContext2D, it: ItemDef, k = 1): vo
       }
       break;
     }
+    case 'fluid': {
+      // droplet
+      ctx.beginPath();
+      ctx.moveTo(0, -9);
+      ctx.bezierCurveTo(4.5, -3.5, 6, -0.5, 5.5, 1.5);
+      ctx.arc(0, 1.5, 5.5, 0, Math.PI);
+      ctx.bezierCurveTo(-6, -0.5, -4.5, -3.5, 0, -9);
+      const g = ctx.createLinearGradient(-5, -8, 5, 6);
+      g.addColorStop(0, shade(it.color2, 1.05));
+      g.addColorStop(1, shade(it.color, 0.8));
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-2, -1, 1.2, 2.4, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    }
     case 'powder': {
       ctx.beginPath();
       ctx.ellipse(0, -1, 7, 4.2, 0, Math.PI, 0);

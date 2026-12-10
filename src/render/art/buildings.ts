@@ -286,6 +286,65 @@ function pole(s: Scene): void {
   s.box(0.43, 0.43, 2.45, 0.14, 0.14, 0.05, PAL.teal, { layer: 2.45, bevel: false });
 }
 
+// ---------------------------------------------------------------- fluids
+const PIPE = '#8a96a3';
+/** Pipe with arms toward connected neighbours. mask bits: 1 = E, 2 = S, 4 = W, 8 = N (world directions, rotation 0). */
+function pipePiece(s: Scene, mask: number): void {
+  const z = 0.12, d = 0.2;
+  const arm = (u0: number, v0: number, du: number, dv: number) => s.box(u0, v0, z, du, dv, d, PIPE, { metal: true, top: shade(PIPE, 1.2), layer: z, bevel: false });
+  if (mask & 8) arm(0.4, 0, 0.2, 0.42);
+  if (mask & 4) arm(0, 0.4, 0.42, 0.2);
+  if (mask & 1) arm(0.58, 0.4, 0.42, 0.2);
+  if (mask & 2) arm(0.4, 0.58, 0.2, 0.42);
+  // support saddle + flanged joint
+  s.box(0.38, 0.38, 0, 0.24, 0.24, z, PAL.concreteDark, { bevel: false });
+  s.cyl(0.5, 0.5, z - 0.02, 0.16, mask === 0 || (mask !== 5 && mask !== 10) ? 0.3 : 0.24, shade(PIPE, 0.9), { metal: true, cap: shade(PIPE, 1.3), layer: z + 0.01 });
+}
+
+function pump(s: Scene): void {
+  s.box(0.08, 0.08, 0, 0.84, 0.84, 0.1, PAL.concreteDark, { bevel: false });
+  s.box(0.16, 0.2, 0.1, 0.5, 0.6, 0.42, '#3b6ea5', { metal: true, top: '#4f86c0', layer: 0.1 });
+  s.cyl(0.72, 0.5, 0.1, 0.17, 0.55, PAL.steel, { metal: true, cap: PAL.steelDark, layer: 0.1 });
+  s.box(0.24, 0.3, 0.52, 0.3, 0.38, 0.16, PAL.yellow, { layer: 0.52, bevel: false });
+}
+
+function pumpjackBase(s: Scene): void {
+  slab(s, 2, 2, PAL.concreteDark, 0.1);
+  // wellhead
+  s.cyl(1.55, 1, 0.1, 0.12, 0.35, PAL.steelDark, { metal: true, layer: 0.1 });
+  // gearbox + motor at the back
+  s.box(0.2, 0.7, 0.1, 0.45, 0.6, 0.36, '#3a4048', { metal: true, layer: 0.1 });
+  s.box(0.22, 0.78, 0.46, 0.2, 0.44, 0.12, PAL.orange, { layer: 0.46, bevel: false });
+  // samson post (A-frame)
+  s.box(0.92, 0.72, 0.1, 0.12, 0.1, 0.95, PAL.yellow, { layer: 0.1, bevel: false });
+  s.box(0.92, 1.18, 0.1, 0.12, 0.1, 0.95, PAL.yellow, { layer: 0.1, bevel: false });
+}
+
+function tank(s: Scene): void {
+  slab(s, 2, 2, PAL.concrete, 0.1);
+  s.cyl(1, 1, 0.1, 0.85, 1.05, '#c9cfd6', { metal: true, cap: '#dfe4ea', bands: [[0.25, '#aeb6bf'], [0.7, '#aeb6bf']], layer: 0.1 });
+  s.cyl(1, 1, 1.15, 0.2, 0.08, PAL.steelDark, { metal: true, layer: 1.15 });
+}
+
+function refinery(s: Scene): void {
+  slab(s, 3, 3, PAL.concreteDark, 0.14, true);
+  // process block
+  const vents: FaceDeco = (P, F) => {
+    P.vents(F, 0.1, 0.9, 0.2, 0.7, 6);
+  };
+  s.box(0.25, 1.5, 0.14, 1.35, 1.25, 0.75, '#b9bfc6', { metal: true, deco: { front: vents, right: vents }, layer: 0.14 });
+  // distillation columns
+  s.cyl(0.75, 0.75, 0.14, 0.32, 2.1, '#d7dde3', { metal: true, cap: PAL.steel, bands: [[0.4, PAL.orange], [1.2, PAL.orange], [1.8, '#9aa3ad']], layer: 0.14 });
+  s.cyl(1.7, 0.6, 0.14, 0.24, 1.6, '#d7dde3', { metal: true, cap: PAL.steel, bands: [[0.5, PAL.orange], [1.1, '#9aa3ad']], layer: 0.14 });
+  // flare stack
+  s.cyl(2.5, 0.5, 0.14, 0.09, 2.3, PAL.steelDark, { metal: true, layer: 0.14 });
+  // pipework racks
+  s.box(1.0, 0.65, 1.1, 0.55, 0.08, 0.08, PIPE, { layer: 1.1, bevel: false });
+  s.box(1.75, 1.0, 0.6, 0.08, 0.6, 0.08, PIPE, { layer: 0.6, bevel: false });
+  s.box(2.1, 1.7, 0.14, 0.6, 0.9, 0.5, '#3b6ea5', { metal: true, layer: 0.14 });
+  ports(s, 'refinery');
+}
+
 function sensor(s: Scene): void {
   s.box(0.16, 0.16, 0, 0.68, 0.68, 0.08, PAL.concreteDark, { bevel: false });
   // probe reaching back toward the watched building
@@ -367,6 +426,12 @@ export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
   tunnel_out: { draw: (s) => tunnelPiece(s, true), maxZ: 0.6, shadowH: 0.45, anchors: {}, hasFront: false, defKind: 'tunnel' },
   lab: { draw: lab, maxZ: 2.1, shadowH: 1.2, anchors: { lamp: [1.48, 1.43, 1.95], window: [1, 1, 0.55] }, hasFront: false },
   splitter: { draw: splitter, maxZ: 0.6, shadowH: 0.3, anchors: { item: [0.55, 0.5, 0.32] }, hasFront: false },
+  pipe: { draw: (s) => pipePiece(s, 0), maxZ: 0.45, shadowH: 0.3, anchors: {}, hasFront: false },
+  ...Object.fromEntries(Array.from({ length: 16 }, (_, m) => [`pipe_m${m}`, { draw: (s: Scene) => pipePiece(s, m), maxZ: 0.45, shadowH: 0.3, anchors: {}, hasFront: false, defKind: 'pipe' }])),
+  pump: { draw: pump, maxZ: 0.75, shadowH: 0.6, anchors: { lamp: [0.4, 0.5, 0.7] }, hasFront: false },
+  pumpjack: { draw: pumpjackBase, maxZ: 1.6, shadowH: 1.1, anchors: { beam: [0.98, 1, 1.05] }, hasFront: false },
+  tank: { draw: tank, maxZ: 1.3, shadowH: 1.2, anchors: { gauge: [1, 1, 1.24] }, hasFront: false },
+  refinery: { draw: refinery, maxZ: 2.5, shadowH: 2.0, anchors: { lamp: [2.4, 2.1, 0.7], smoke: [2.5, 0.5, 2.45], window: [0.9, 2.1, 0.5] }, hasFront: false },
   sensor: { draw: sensor, maxZ: 1.05, shadowH: 0.7, anchors: { lamp: [0.62, 0.32, 0.98], item: [0.52, 0.5, 0.62] }, hasFront: false },
   pole: { draw: pole, maxZ: 2.6, shadowH: 2.4, anchors: { wire: [0.5, 0.5, 2.3] }, hasFront: false },
 };
@@ -407,8 +472,57 @@ export const AUGER_FRAMES = 8;
 export const RADAR_FRAMES = 12;
 export const ARM_FRAMES = 32;
 export const FAN_FRAMES = 6;
+export const JACK_FRAMES = 16;
 
 function registerParts(atlas: AtlasBuilder): void {
+  // pumpjack walking beam: rocks on the samson post; horse head over the wellhead (+x)
+  for (let f = 0; f < JACK_FRAMES; f++) {
+    atlas.add(`p_jack_${f}`, 80, 70, 40, 46, (ctx) => {
+      const P = new IsoPainter(ctx, 0, 0);
+      const a = Math.sin((f / JACK_FRAMES) * Math.PI * 2) * 0.32;
+      const end = (k: number): [number, number] => P.p(k * 0.62, 0, Math.sin(a) * k * 0.62);
+      const [hx, hy] = end(1), [tx, ty] = end(-1);
+      // pitman arms down to the crank
+      const crank = P.p(-0.62, 0, -0.62 + Math.cos((f / JACK_FRAMES) * Math.PI * 2) * 0.12);
+      ctx.strokeStyle = '#2b2f35';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(crank[0], crank[1]);
+      ctx.stroke();
+      // beam
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#1b1d21';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.strokeStyle = PAL.orange;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      // horse head
+      ctx.fillStyle = PAL.orange;
+      ctx.strokeStyle = '#1b1d21';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(hx + 2, hy + 3, 3.5, 6, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // polished rod down to the wellhead
+      ctx.strokeStyle = PAL.chrome;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(hx + 3, hy + 8);
+      ctx.lineTo(hx + 3, hy + 22);
+      ctx.stroke();
+      // pivot
+      ctx.fillStyle = '#1b1d21';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
   // drill auger: a vertical screw whose flights scroll upward
   for (let f = 0; f < AUGER_FRAMES; f++) {
     atlas.add(`p_auger_${f}`, 30, 52, 15, 50, (ctx) => {

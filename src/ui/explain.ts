@@ -22,6 +22,33 @@ export function explain(w: World, e: Entity): Explanation {
   if (w.disabled.has(e)) return { label: 'Switched off', tone: 'idle', detail: 'Turned off by you. It keeps its contents and draws no power or fuel. Use “Turn on” to resume.' };
   if (w.logicOff.has(e))
     return { label: 'Held by sensor', tone: 'warn', detail: 'A Logic Sensor within 4 tiles has a condition that is currently false, so this machine is paused. It resumes automatically when the condition is met again.' };
+  const fl = w.fluids.get(e);
+  if (fl && (def.fluid?.role === 'pump' || def.fluid?.role === 'pumpjack')) {
+    const out = itemName(def.fluid.output!);
+    switch (fl.status) {
+      case 'working':
+        return { label: 'Pumping', tone: 'good', detail: `Producing ${def.fluid.rate! * 60} ${out}/min into its pipe network.` };
+      case 'full':
+        return { label: 'Network full', tone: 'warn', detail: `The pipe network is full — nothing is drawing ${out} fast enough. Add consumers or a Storage Tank.` };
+      case 'mixed':
+        return { label: 'Wrong fluid', tone: 'bad', detail: `Its pipe network already holds another fluid. Keep ${out} on its own pipes.` };
+      case 'no_water':
+        return { label: 'No water', tone: 'bad', detail: 'An offshore pump must touch a water tile.' };
+      case 'depleted':
+        return { label: 'Seep dry', tone: 'bad', detail: 'The oil seep under this pumpjack is exhausted. Move it to another seep.' };
+      case 'off':
+        return { label: 'Switched off', tone: 'idle', detail: '' };
+      default:
+        return { label: 'Starting', tone: 'idle', detail: '' };
+    }
+  }
+  if (fl) {
+    const net = w.fluidNet.networks[w.fluidNet.netOf.get(e) ?? -1];
+    if (def.fluid?.role === 'pipe' || def.fluid?.role === 'tank')
+      return net?.fluid
+        ? { label: itemName(net.fluid), tone: 'good', detail: `Network holds ${Math.floor(net.amount)} of ${net.cap} units.` }
+        : { label: 'Empty', tone: 'idle', detail: 'Connect a pump or pumpjack to fill this network.' };
+  }
   const sn = w.sensors.get(e);
   if (sn) {
     if (!sn.item) return { label: 'Not configured', tone: 'idle', detail: 'Choose an item and a condition in the inspector. The sensor reads the building behind it.' };

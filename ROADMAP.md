@@ -30,7 +30,7 @@ Known Phase 1 simplifications (honest):
 - ⬜ Two-lane belts
 - ✅ Electric grid: Coal Generator (900 kW, burns fuel only for power drawn), Power Poles (wire reach 9, 7×7 supply), union-find networks, proportional brownouts, power overlay (G), wire rendering
 - ✅ Assembly Plant (electric, 150 kW, 4 input ports) and the component tier: circuit board, electric motor, reinforced frame, display panel (25 items, 17 recipes)
-- ⬜ Fluids: pumps, pipes, tanks; oil extraction
+- ✅ Fluids: pipes (drag to lay), offshore pumps, oil pumpjacks on seeps, storage tanks and an electric Refinery (plastic, solid fuel, concrete) + alternate plastic-circuit and concrete-frame recipes. Pooled network model (no pressure); mixing two fluids is refused at placement; whole-unit accounting keeps conservation exact
 
 ## Phase 3 — Economy & research 🟡
 - ✅ Research tree (10 projects, 5 tiers): credits + sample items delivered to R&D Labs; unlocks buildings, recipes, +25% mining, +20% crafting; locked cards in the toolbar open the tree
@@ -52,5 +52,5 @@ Known Phase 1 simplifications (honest):
 ## Phase 6 — Modes & scale 🟡
 - ✅ Challenge scenarios: 4 data-driven scenarios (fixed seed, budget, head-start research, measured goal, time limit), HUD with live progress + clock, win/lose dialog, saved with the game
 - ✅ Large-factory benchmark: 4,160 entities at ~0.3 ms/tick (tests/perf.test.ts, dev #bench route)
-- 🟡 Content: 33 items, 25 recipes, 18 research projects across 7 tiers — precision parts, rare earths, photonics and robotics chains ending in the ¢1,000 Robotic Unit; integrity tests guarantee every item has a source, every recipe adds value, and research samples are craftable when required
+- 🟡 Content: 38 items, 30 recipes, 20 research projects across 7 tiers — precision parts, rare earths, photonics and robotics chains ending in the ¢1,000 Robotic Unit; integrity tests guarantee every item has a source, every recipe adds value, and research samples are craftable when required
 - ⬜ 150+ recipes

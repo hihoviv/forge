@@ -21,6 +21,10 @@ export function upkeepSecond(w: World, ticksPerSecond: number): number {
   for (const [e, d] of w.drills.entries()) charge(w.tf.get(e)!.kind, d.util.acc);
   for (const [e, c] of w.crafters.entries()) charge(w.tf.get(e)!.kind, c.util.acc);
   for (const [e, g] of w.generators.entries()) charge(w.tf.get(e)!.kind, g.util.acc);
+  for (const [e, f] of w.fluids.entries()) {
+    charge(w.tf.get(e)!.kind, f.busy);
+    f.busy = 0;
+  }
   if (total > 0) w.payUpkeep(total);
   return total;
 }

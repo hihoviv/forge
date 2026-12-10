@@ -6,7 +6,7 @@ import type { MachineStatus } from '../sim/components';
 import { storageUsedSlots } from '../sim/transfer';
 import type { World } from '../sim/world';
 import type { AtlasBuilder } from './atlas';
-import { anchorOffset, ARM_FRAMES, armWrist, ART, AUGER_FRAMES, FAN_FRAMES, RADAR_FRAMES } from './art/buildings';
+import { anchorOffset, ARM_FRAMES, JACK_FRAMES, armWrist, ART, AUGER_FRAMES, FAN_FRAMES, RADAR_FRAMES } from './art/buildings';
 import { elev, HALF_H, isoX, isoY, Z_PX } from './iso';
 import type { Particles } from './particles';
 
@@ -20,7 +20,7 @@ export interface FrameCtx {
   lights: Container;
 }
 
-const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting' | 'unconnected' | 'stocked', 'green' | 'yellow' | 'red' | 'off'> = {
+const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting' | 'unconnected' | 'stocked' | 'full' | 'mixed' | 'no_water', 'green' | 'yellow' | 'red' | 'off'> = {
   working: 'green',
   no_recipe: 'yellow',
   starved: 'yellow',
@@ -31,6 +31,9 @@ const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting' | 'unco
   no_power: 'red',
   off: 'off',
   stocked: 'green',
+  full: 'yellow',
+  mixed: 'red',
+  no_water: 'red',
   unconnected: 'red',
   blocked: 'red',
   no_target: 'red',
@@ -58,6 +61,7 @@ export class BuildingView {
   private spawnT: number;
   private phase = Math.random() * 10;
   private lastRamZ = 1;
+  private pipeMask = -1;
   readonly kind: string;
   readonly rot: Dir;
   visible = true;
@@ -121,6 +125,11 @@ export class BuildingView {
     } else if (t.kind === 'lab') {
       const [wx, wy] = off('window');
       this.addGlow('window', wx, wy, 0x5fe3d6, 0.8);
+    } else if (t.kind === 'pumpjack') {
+      this.part = mk(atlas, 'p_jack_0');
+      const [bx, by] = off('beam');
+      this.part.position.set(bx, by);
+      this.root.addChild(this.part);
     } else if (t.kind === 'splitter' || t.kind === 'sensor') {
       this.held = new Sprite(Texture.EMPTY);
       this.held.anchor.set(0.5, 0.65);
@@ -279,6 +288,34 @@ export class BuildingView {
         this.held!.position.set(isoX(0.5 + wx, 0.5 + wy), isoY(0.5 + wx, 0.5 + wy) - wz * Z_PX + 2);
         this.held!.visible = true;
       } else this.held!.visible = false;
+    } else if (this.kind === 'pipe') {
+      // arms follow whatever fluid buildings are next to it
+      const t = w.tf.get(e)!;
+      let mask = 0;
+      for (let d = 0; d < 4; d++) if (w.fluids.has(w.entityAt(t.x + DX[d], t.y + DY[d]))) mask |= 1 << d;
+      if (mask !== this.pipeMask) {
+        this.pipeMask = mask;
+        this.base.texture = this.atlas.tex(`b_pipe_m${mask}_0`);
+      }
+      status = 'off';
+    } else if (this.kind === 'pump' || this.kind === 'pumpjack') {
+      const fl = w.fluids.get(e)!;
+      status = fl.status === 'idle' ? 'waiting' : fl.status;
+      working = fl.status === 'working';
+      if (this.kind === 'pumpjack') {
+        if (working) this.phase += f.simDt;
+        this.part!.texture = this.atlas.tex(`p_jack_${Math.floor(this.phase * 6) % JACK_FRAMES}`);
+      }
+    } else if (this.kind === 'tank') {
+      status = 'off';
+    } else if (this.kind === 'refinery') {
+      const c = w.crafters.get(e)!;
+      status = c.status;
+      working = c.status === 'working';
+      if (working && Math.random() < f.simDt * 2.4) {
+        const [ox, oy] = anchorOffset('refinery', this.rot, 'smoke');
+        f.particles.smoke(sx + ox, sy + oy, 0x8a8478, 0.45, 3);
+      }
     } else if (this.kind === 'sensor') {
       const sn = w.sensors.get(e)!;
       status = !sn.item ? 'waiting' : sn.out ? 'working' : 'blocked';

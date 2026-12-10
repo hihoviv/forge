@@ -6,6 +6,7 @@ import { RESOURCE_BY_INDEX } from '../../data/resources';
 import { DT } from '../constants';
 import type { CrafterC, UtilTracker } from '../components';
 import { pushToTile } from '../transfer';
+import { drawFluid } from './fluids';
 import type { World } from '../world';
 
 const UTIL_WINDOW = 60;
@@ -89,6 +90,7 @@ export function crafterSystem(w: World): void {
         continue;
       }
       const missing = recipe.inputs.filter((s) => (c.inputs[s.item] ?? 0) < s.amount).map((s) => s.item);
+      if (recipe.fluidIn && !drawFluid(w, e, recipe.fluidIn.item, recipe.fluidIn.amount, true)) missing.push(recipe.fluidIn.item);
       c.missing = missing;
       if (missing.length) {
         c.status = 'starved';
@@ -97,6 +99,10 @@ export function crafterSystem(w: World): void {
       for (const s of recipe.inputs) {
         c.inputs[s.item] -= s.amount;
         w.stats.consumed(s.item, s.amount, recipe.outputs[0].item);
+      }
+      if (recipe.fluidIn) {
+        drawFluid(w, e, recipe.fluidIn.item, recipe.fluidIn.amount, false);
+        w.stats.consumed(recipe.fluidIn.item, recipe.fluidIn.amount, recipe.outputs[0].item);
       }
       c.working = true;
       c.progress = 0;

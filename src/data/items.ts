@@ -1,5 +1,5 @@
 /** Item definitions. All gameplay behaviour keys off these records — no per-item code paths. */
-export type ItemShape = 'ore' | 'coal' | 'powder' | 'ingot' | 'plate' | 'gear' | 'brick' | 'glass' | 'wire' | 'crystal' | 'circuit' | 'motor' | 'frame' | 'panel';
+export type ItemShape = 'ore' | 'coal' | 'powder' | 'ingot' | 'plate' | 'gear' | 'brick' | 'glass' | 'wire' | 'crystal' | 'circuit' | 'motor' | 'frame' | 'panel' | 'fluid';
 
 export interface ItemDef {
   id: string;
@@ -13,6 +13,8 @@ export interface ItemDef {
   price: number;
   /** energy released when burned, in joules (undefined = not a fuel) */
   fuel?: number;
+  /** fluids live in pipe networks, never on belts; prices are per unit */
+  fluid?: true;
   description: string;
 }
 
@@ -53,6 +55,11 @@ export const ITEMS: ItemDef[] = [
   { id: 'control_unit', name: 'Control Unit', shape: 'circuit', color: '#2a4f8a', color2: '#e3c060', stack: 50, price: 195, description: 'Fiber-linked controller: two circuit boards on a heat sink.' },
   { id: 'servo', name: 'Servo Drive', shape: 'motor', color: '#38424d', color2: '#a33b4c', stack: 50, price: 250, description: 'Precision motor with magnet rotor and steel reduction gears.' },
   { id: 'robot', name: 'Robotic Unit', shape: 'frame', color: '#e08a3c', color2: '#2a4f8a', stack: 20, price: 1000, description: 'A complete industrial robot: frame, two servos and a control unit.' },
+  { id: 'water', name: 'Water', shape: 'fluid', color: '#2f7fd0', color2: '#9fd2ff', stack: 1, price: 0.02, fluid: true, description: 'Pumped from lakes and rivers. Used to mix concrete.' },
+  { id: 'crude_oil', name: 'Crude Oil', shape: 'fluid', color: '#2a2233', color2: '#7a5c9a', stack: 1, price: 0.2, fluid: true, description: 'Pumped from oil seeps. Refined into plastic and solid fuel.' },
+  { id: 'plastic', name: 'Plastic Pellets', shape: 'powder', color: '#e9edf2', color2: '#ffffff', stack: 200, price: 9, description: 'Polymer pellets cracked from crude oil.' },
+  { id: 'solid_fuel', name: 'Solid Fuel', shape: 'coal', color: '#8a5a1e', color2: '#ffb347', stack: 50, price: 10, fuel: 12 * MJ, description: 'Dense refined fuel block (12 MJ) — three times the energy of coal.' },
+  { id: 'concrete', name: 'Concrete Block', shape: 'brick', color: '#9a9a96', color2: '#c7c7c0', stack: 100, price: 4, description: 'Cast stone, sand and water.' },
   { id: 'copper_wire', name: 'Copper Wire', shape: 'wire', color: '#d48448', color2: '#f7c08f', stack: 200, price: 3, description: 'Drawn conductor wire.' },
 ];
 

@@ -10,6 +10,7 @@ import { inputCap, storageUsedSlots } from '../../sim/transfer';
 import { TICK_RATE } from '../../sim/constants';
 import { explain } from '../explain';
 import { sensorTargets } from '../../sim/systems/sensors';
+import { netFor, oilUnder } from '../../sim/systems/fluids';
 import { itemIconUrl } from '../icons';
 import { fmtCredits, fmtNum, fmtTime } from '../format';
 import { Sparkline } from './Sparkline';
@@ -74,6 +75,7 @@ export function Inspector({ game }: { game: Game }) {
   const sel = w.sellers.get(e);
   const gen = w.generators.get(e);
   const sn = w.sensors.get(e);
+  const fl = w.fluids.get(e);
   const isPole = w.poles.has(e);
   const electric = !!def.crafter?.electric;
   const switchable = !!(c || d || ins || gen || w.splitters.has(e));
@@ -196,6 +198,8 @@ export function Inspector({ game }: { game: Game }) {
           </div>)}
         </>
       )}
+
+      {fl && <FluidSection game={game} />}
 
       {gen && (
         <>
@@ -490,5 +494,56 @@ function DrillInfo({ game }: { game: Game }) {
       </div>
       <div className="muted small">Progress {Math.round((d.progress / BUILDING.drill.drill!.miningTime) * 100)}% · {TICK_RATE} ticks/s simulation</div>
     </>
+  );
+}
+
+function FluidSection({ game }: { game: Game }) {
+  const w = game.world;
+  const e = game.selected;
+  const t = w.tf.get(e)!;
+  const def = BUILDING[t.kind];
+  const f = w.fluids.get(e)!;
+  const net = netFor(w, e);
+  if (!net) return null;
+  const n = net.hist.length;
+  const prod = n ? (net.hist.reduce((a, h) => a + h.prod, 0) * 60) / n : 0;
+  const cons = n ? (net.hist.reduce((a, h) => a + h.cons, 0) * 60) / n : 0;
+  const frac = net.cap ? net.amount / net.cap : 0;
+  return (
+    <div className="section">
+      <div className="label">Pipe network</div>
+      <div className="row between small">
+        <span>{net.fluid ? itemName(net.fluid) : 'Empty'}</span>
+        <span className="mono">
+          {fmtNum(net.amount)} / {fmtNum(net.cap)}
+        </span>
+      </div>
+      <div className="fluidbar">
+        <div style={{ width: `${frac * 100}%`, background: net.fluid ? ITEM[net.fluid].color2 : 'transparent' }} />
+      </div>
+      <div className="kv">
+        <span>Buildings joined</span>
+        <span className="mono">{net.members.length}</span>
+        <span>Inflow</span>
+        <span className="mono">{fmtNum(prod)}/min</span>
+        <span>Outflow</span>
+        <span className="mono">{fmtNum(cons)}/min</span>
+        {def.fluid?.rate !== undefined && (
+          <>
+            <span>Rated output</span>
+            <span className="mono">{fmtNum(def.fluid.rate * 60)}/min</span>
+            <span>Pumped (lifetime)</span>
+            <span className="mono">{fmtNum(f.produced)}</span>
+          </>
+        )}
+        {def.fluid?.role === 'pumpjack' && (
+          <>
+            <span>Oil remaining</span>
+            <span className="mono">{fmtNum(oilUnder(w, t.x, t.y, t.w, t.h))}</span>
+          </>
+        )}
+      </div>
+      <div className="muted small">Pooled network: every building joined by pipe shares this tank of fluid.</div>
+    </div>
   );
 }

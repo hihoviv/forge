@@ -7,6 +7,7 @@ import { splitterSecond, splitterSystem } from './systems/splitters';
 import { tunnelSystem } from './systems/tunnels';
 import { sensorSystem } from './systems/sensors';
 import { upkeepSecond } from './systems/upkeep';
+import { fluidSecond, fluidSystem } from './systems/fluids';
 import { scenarioSecond } from './scenario';
 import { contractsSecond } from './contracts';
 import { crafterSystem, drillSystem, machineSecond, outputSystem } from './systems/machines';
@@ -15,6 +16,7 @@ import type { World } from './world';
 /** One fixed-timestep tick of the whole factory. Pure function of world state. */
 export function tickWorld(w: World): void {
   sensorSystem(w);
+  fluidSystem(w);
   drillSystem(w);
   powerSystem(w);
   crafterSystem(w);
@@ -29,6 +31,7 @@ export function tickWorld(w: World): void {
     upkeepSecond(w, TICK_RATE);
     machineSecond(w, TICK_RATE);
     powerSecond(w, TICK_RATE);
+    fluidSecond(w);
     splitterSecond(w);
     w.marketSecond();
     contractsSecond(w);

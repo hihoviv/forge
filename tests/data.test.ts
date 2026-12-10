@@ -9,7 +9,9 @@ describe('content data integrity', () => {
   it('every recipe uses real items and has a machine that can craft it', () => {
     const cats = new Set(BUILDINGS.flatMap((b) => b.crafter?.categories ?? []));
     for (const r of RECIPES) {
-      for (const s of [...r.inputs, ...r.outputs]) expect(ITEM[s.item], `${r.id}: ${s.item}`).toBeDefined();
+      for (const s of [...r.inputs, ...r.outputs, ...(r.fluidIn ? [r.fluidIn] : [])]) expect(ITEM[s.item], `${r.id}: ${s.item}`).toBeDefined();
+      if (r.fluidIn) expect(ITEM[r.fluidIn.item].fluid, `${r.id} fluidIn must be a fluid`).toBe(true);
+      for (const s of [...r.inputs, ...r.outputs]) expect(ITEM[s.item].fluid, `${r.id}: ${s.item} cannot ride a belt`).toBeUndefined();
       expect(cats.has(r.category), `${r.id} category ${r.category}`).toBe(true);
       // assemblers have 4 input ports; keep recipes within what a machine can be fed
       expect(r.inputs.length).toBeLessThanOrEqual(3);
@@ -17,18 +19,18 @@ describe('content data integrity', () => {
   });
 
   it('every non-raw item can be made, and every recipe adds value', () => {
-    const raw = new Set(RESOURCES.map((r) => r.item));
+    const raw = new Set<string | null>([...RESOURCES.map((r) => r.item), ...BUILDINGS.map((b) => b.fluid?.output ?? null)]);
     const made = new Set(RECIPES.flatMap((r) => r.outputs.map((o) => o.item)));
     for (const it of ITEMS) expect(raw.has(it.id) || made.has(it.id), `${it.id} has no source`).toBe(true);
     for (const r of RECIPES) {
-      const cost = r.inputs.reduce((a, s) => a + ITEM[s.item].price * s.amount, 0);
+      const cost = [...r.inputs, ...(r.fluidIn ? [r.fluidIn] : [])].reduce((a, s) => a + ITEM[s.item].price * s.amount, 0);
       const value = r.outputs.reduce((a, s) => a + ITEM[s.item].price * s.amount, 0);
       expect(value, `${r.id} should be worth more than its inputs`).toBeGreaterThan(cost);
     }
   });
 
   it('every intermediate feeds something (no dead-end products except sellable end goods)', () => {
-    const used = new Set(RECIPES.flatMap((r) => r.inputs.map((s) => s.item)));
+    const used = new Set(RECIPES.flatMap((r) => [...r.inputs, ...(r.fluidIn ? [r.fluidIn] : [])].map((s) => s.item)));
     const ends = new Set(['display', 'robot']);
     for (const it of ITEMS) {
       if (it.fuel) continue;
@@ -54,9 +56,10 @@ describe('content data integrity', () => {
     const known = new Set(RECIPES.filter((r) => !lockedRecipes.has(r.id)).map((r) => r.id));
     const done = new Set<string>();
     const makeable = () => {
-      const items = new Set(RESOURCES.map((r) => r.item));
+      const items = new Set<string | null>([...RESOURCES.map((r) => r.item), 'water', 'crude_oil']);
       for (let k = 0; k < 10; k++)
-        for (const r of RECIPES) if (known.has(r.id) && r.inputs.every((s) => items.has(s.item))) r.outputs.forEach((o) => items.add(o.item));
+        for (const r of RECIPES)
+          if (known.has(r.id) && [...r.inputs, ...(r.fluidIn ? [r.fluidIn] : [])].every((s) => items.has(s.item))) r.outputs.forEach((o) => items.add(o.item));
       return items;
     };
     for (const r of [...RESEARCH].sort((a, b) => a.tier - b.tier)) {

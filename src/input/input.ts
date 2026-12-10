@@ -1,5 +1,5 @@
 import type { Dir, Entity } from '../core/types';
-import { BUILDING, isBeltKind } from '../data/buildings';
+import { BUILDING, isBeltKind, isLineKind } from '../data/buildings';
 import type { Game } from '../game/game';
 
 /**
@@ -61,7 +61,7 @@ export class Input {
     const tile = g.renderer.pickTile(p.x, p.y);
     if (g.tool.type === 'build') {
       if (!tile) return;
-      if (isBeltKind(g.tool.kind)) this.dragStart = tile;
+      if (isLineKind(g.tool.kind)) this.dragStart = tile;
       else this.place(tile.x, tile.y);
     } else if (g.tool.type === 'demolish') {
       if (tile) this.rectStart = tile;
@@ -121,6 +121,16 @@ export class Input {
       let built = 0, failed = '';
       for (const s of path) {
         const ex = g.world.entityAt(s.x, s.y);
+        if (!isBeltKind(kind)) {
+          // pipes: skip tiles that already hold one
+          if (g.world.tf.get(ex)?.kind === kind) continue;
+          const chk = g.world.checkPlacement(kind, s.x, s.y, s.dir);
+          if (chk.ok) {
+            g.history.build(kind, s.x, s.y, s.dir);
+            built++;
+          } else failed ||= chk.reason;
+          continue;
+        }
         if (g.world.belts.has(ex)) {
           // dragging over an existing belt re-aims it and upgrades/downgrades it to the selected tier
           if (g.world.tf.get(ex)!.kind !== kind) {

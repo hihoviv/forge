@@ -46,3 +46,11 @@ Worst case ≈ 8 ms of a 16.7 ms frame. `tests/perf.test.ts` guards the simulati
 In a dev build, open `http://localhost:5173/#bench` to load the benchmark factory in the real renderer.
 
 Rendering uses a shared atlas, pooled item sprites and particles, chunk culling and LRU eviction.
+
+## Fluids
+`sim/systems/fluids.ts`. Pipes and fluid buildings that touch form a network (rebuilt on change, like power).
+A network is one pooled tank: `amount`/`cap` in whole units, one fluid type. Members keep a share only between
+rebuilds and in saves (`syncFluidShares` before serialising), so splits/merges conserve every unit; a
+demolished member's proportional share is vented and recorded in `stats.destroyed`. Recipes may declare
+`fluidIn`, drawn from the crafter's network when a craft starts. Placement refuses anything that would join
+two networks holding different fluids.

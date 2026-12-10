@@ -1,6 +1,6 @@
 import { Application } from 'pixi.js';
 import { DX, DY, type Dir, type Entity } from '../core/types';
-import { BUILDING, isBeltKind } from '../data/buildings';
+import { BUILDING, isBeltKind, isLineKind } from '../data/buildings';
 import { MILESTONES } from '../data/milestones';
 import { writeSave } from '../persistence/saves';
 import { History } from '../sim/commands';
@@ -300,14 +300,19 @@ export class Game {
     this.placement = null;
     const tool = this.tool;
     if (tool.type === 'build' && this.hover) {
-      if (isBeltKind(tool.kind)) {
+      if (isLineKind(tool.kind)) {
         const kind = tool.kind;
+        const belt = isBeltKind(kind);
         const path = this.input.dragStart ? this.beltPath(this.input.dragStart, this.hover) : [{ ...this.hover, dir: this.rot }];
         let cost = 0, count = 0, trees = 0, reason = '';
         const ghosts: Ghost[] = [];
         for (const p of path) {
           const ex = w.entityAt(p.x, p.y);
-          if (w.belts.has(ex)) {
+          if (!belt && w.tf.get(ex)?.kind === kind) {
+            ghosts.push({ kind, x: p.x, y: p.y, rot: p.dir, ok: true });
+            continue;
+          }
+          if (belt && w.belts.has(ex)) {
             // existing belt: free re-aim, or a tier swap that costs the price difference
             const swap = w.tf.get(ex)!.kind !== kind;
             const why = swap ? w.beltSwapBlocked(ex, kind) : null;

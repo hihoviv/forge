@@ -291,3 +291,12 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .scenario-result .row { justify-content: center; }
 .accent { color: var(--orange); }
 .result-title { font-size: 1.6rem; font-weight: 700; letter-spacing: 0.02em; }
+.fluidbar { height: 8px; background: #0e1115; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; margin: 0.2rem 0 0.4rem; }
+.fluidbar > div { height: 100%; transition: width 0.3s; }
+.catalog { display: flex; flex-direction: column; gap: 0.3rem; }
+.cat-tabs { display: flex; gap: 2px; }
+.cat-tab { background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--muted); font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.1em; padding: 0.15rem 0.5rem 0.25rem; cursor: pointer; }
+.cat-tab:hover { color: var(--text); }
+.cat-tab.on { color: var(--text); border-bottom-color: var(--orange); }
+.bcard { width: clamp(3.8rem, 4.6vw, 5.2rem); }
+.bcard img { width: clamp(2.6rem, 3.1vw, 3.5rem); height: clamp(2.6rem, 3.1vw, 3.5rem); }

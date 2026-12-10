@@ -56,6 +56,7 @@ export function HelpOverlay({ onClose }: { onClose: () => void }) {
             <li>Power: a <b>Coal Generator</b> (8) fed with coal, wired with <b>Power Poles</b> (9), runs electric <b>Assembly Plants</b> (0) that build circuits, motors, frames and displays.</li>
             <li><b>Underground Belts</b> (U): place an entrance, then an exit facing the same way up to 5 tiles ahead.</li>
             <li><b>Fast</b> (B) and <b>Express</b> (M) belts carry 15 and 22.5 items/s. Drag them over an existing run to upgrade it in place — items stay on and you only pay the difference.</li>
+            <li><b>Fluids</b>: drag <b>Pipes</b> (I) from an <b>Offshore Pump</b> (V, on a shore) or an <b>Oil Pumpjack</b> (E, on a dark oil seep) to a <b>Refinery</b> (Z). Everything joined by pipe shares one pool of a single fluid.</li>
             <li>A <b>Logic Sensor</b> (Y) reads a stock level behind it and pauses machines within 4 tiles while its condition is false.</li>
             <li>A <b>Belt Splitter</b> (J) divides a belt three ways; give it a filter to sort one item out of a mixed belt.</li>
             <li>The inspector explains exactly why any machine is idle, starved, blocked or out of fuel.</li>

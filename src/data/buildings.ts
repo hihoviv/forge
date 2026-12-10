@@ -8,7 +8,7 @@ export interface PortDef {
   dir: Dir;
 }
 
-export type BuildingCategory = 'logistics' | 'extraction' | 'production' | 'power' | 'storage';
+export type BuildingCategory = 'logistics' | 'extraction' | 'production' | 'power' | 'fluids' | 'storage';
 
 export interface BuildingDef {
   id: string;
@@ -41,6 +41,11 @@ export interface BuildingDef {
   tunnel?: { maxGap: number };
   /** consumes research samples for the active project */
   lab?: true;
+  /**
+   * joins the fluid network of every adjacent fluid building (pipes, pumps, tanks, refineries).
+   * cap = units this building adds to its network's capacity; rate = units/s a pump or pumpjack produces.
+   */
+  fluid?: { role: 'pipe' | 'pump' | 'pumpjack' | 'tank' | 'machine'; cap: number; rate?: number; output?: string };
   /** logic sensor: controls switchable machines within `range` tiles */
   sensor?: { range: number };
   seller?: true;
@@ -227,6 +232,78 @@ export const BUILDINGS: BuildingDef[] = [
     pole: { reach: 9, supply: 3 },
   },
   {
+    id: 'pipe',
+    name: 'Pipe',
+    category: 'fluids',
+    w: 1,
+    h: 1,
+    cost: 15,
+    hotkey: 'i',
+    description: 'Connects to adjacent pipes, pumps, tanks and refineries. Everything joined by pipe shares one pool of a single fluid.',
+    inputs: [],
+    outputs: [],
+    fluid: { role: 'pipe', cap: 100 },
+  },
+  {
+    id: 'pump',
+    name: 'Offshore Pump',
+    category: 'fluids',
+    w: 1,
+    h: 1,
+    cost: 300,
+    hotkey: 'v',
+    description: 'Place on the shore, touching water. Pumps 30 units of water per second into its pipe network.',
+    inputs: [],
+    outputs: [],
+    fluid: { role: 'pump', cap: 100, rate: 30, output: 'water' },
+  },
+  {
+    id: 'pumpjack',
+    name: 'Oil Pumpjack',
+    category: 'fluids',
+    w: 2,
+    h: 2,
+    cost: 900,
+    hotkey: 'e',
+    upkeep: 5,
+    description: 'Place over a crude oil seep. Extracts 10 units of crude oil per second into its pipe network until the seep runs dry.',
+    inputs: [],
+    outputs: [],
+    fluid: { role: 'pumpjack', cap: 200, rate: 10, output: 'crude_oil' },
+  },
+  {
+    id: 'tank',
+    name: 'Storage Tank',
+    category: 'fluids',
+    w: 2,
+    h: 2,
+    cost: 400,
+    hotkey: 'f',
+    description: 'Adds 5,000 units of buffer to the pipe network it touches.',
+    inputs: [],
+    outputs: [],
+    fluid: { role: 'tank', cap: 5000 },
+  },
+  {
+    id: 'refinery',
+    name: 'Refinery',
+    category: 'fluids',
+    w: 3,
+    h: 3,
+    cost: 2400,
+    hotkey: 'z',
+    upkeep: 16,
+    description: 'Electric plant that draws fluid from an adjacent pipe network: plastic and solid fuel from crude oil, concrete from water. Items enter at the back, products leave at the front.',
+    inputs: [
+      { x: 0, y: 0, dir: 2 },
+      { x: 0, y: 2, dir: 2 },
+    ],
+    outputs: [{ x: 2, y: 1, dir: 0 }],
+    crafter: { categories: ['refining'], speed: 1, powerKW: 220, fuelSlots: 0, outCap: 10, electric: true },
+    fluid: { role: 'machine', cap: 200 },
+    chimney: true,
+  },
+  {
     id: 'sensor',
     name: 'Logic Sensor',
     category: 'power',
@@ -287,3 +364,5 @@ export const BUILDING: Record<string, BuildingDef> = Object.fromEntries(BUILDING
 
 /** conveyor belt of any tier */
 export const isBeltKind = (kind: string): boolean => !!BUILDING[kind]?.belt;
+/** buildings laid by dragging a line (belts and pipes) */
+export const isLineKind = (kind: string): boolean => isBeltKind(kind) || BUILDING[kind]?.fluid?.role === 'pipe';
