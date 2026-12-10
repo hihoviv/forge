@@ -1,3 +1,4 @@
+import { loadRecords } from '../../game/records';
 import { useEffect, useState } from 'react';
 import { deleteSave, exportSave, importSave, listSaves, readSave, validateSave, type SaveMeta } from '../../persistence/saves';
 import { SAVE_VERSION } from '../../sim/serialize';
@@ -10,6 +11,7 @@ import { SCENARIOS } from '../../data/scenarios';
 export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMode, scenario?: string, tutorial?: boolean) => void; onLoad: (name: string) => void }) {
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 999999));
   const [mode, setMode] = useState<GameMode>('career');
+  const [records] = useState(() => loadRecords());
   const [saves, setSaves] = useState<SaveMeta[] | null>(null);
 
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -87,8 +89,15 @@ export function Menu({ onStart, onLoad }: { onStart: (seed: number, mode: GameMo
                   <span className="diff">{'◆'.repeat(sc.difficulty)}{'◇'.repeat(3 - sc.difficulty)}</span>
                 </span>
                 <span className="muted small">{sc.description}</span>
-                <span className="mono small accent">
-                  {fmtCredits(sc.credits)} start · {Math.round(sc.timeLimit / 60)} min
+                <span className="row between">
+                  <span className="mono small accent">
+                    {fmtCredits(sc.credits)} start · {Math.round(sc.timeLimit / 60)} min
+                  </span>
+                  {records[sc.id] !== undefined && (
+                    <span className="mono small pos" title="Your fastest win">
+                      ✓ best {Math.floor(records[sc.id] / 60)}:{String(records[sc.id] % 60).padStart(2, '0')}
+                    </span>
+                  )}
                 </span>
               </button>
             ))}

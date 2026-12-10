@@ -35,7 +35,7 @@ export function ScenarioHud({ game, onExit }: { game: Game; onExit: () => void }
             <div className={'result-title ' + (res === 'won' ? 'pos' : 'neg')}>{res === 'won' ? 'Goal reached' : 'Out of time'}</div>
             <p>
               {res === 'won'
-                ? `${def.name} completed in ${clock(used)} with ${clock(left)} to spare.`
+                ? `${def.name} completed in ${clock(used)} with ${clock(left)} to spare.${game.newRecord ? ' New personal best!' : ''}`
                 : `${def.name}: ${fmtNum(Math.floor(p.value))} of ${fmtNum(p.target)} when the clock ran out.`}
             </p>
             <div className="kv">

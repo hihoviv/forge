@@ -51,6 +51,7 @@ Known Phase 1 simplifications (honest):
 - ⬜ Workers, shifts, management layer
 
 ## Phase 5 — Analytics & polish ⬜
+- ✅ Scenario personal bests on the menu (fastest win), with a "New personal best!" result
 - ✅ Blueprint library: save copied layouts by name and reuse them in any game (stored in the browser)
 - ✅ Autosaves start after a minute of play and only the 5 newest are kept
 - ✅ Production planner (Statistics → Planner): machines, raw ores, drills, coal and power for any target rate, with per-step recipe choice

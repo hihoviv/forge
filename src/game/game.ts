@@ -1,3 +1,5 @@
+import { recordWin } from './records';
+import { TICK_RATE } from '../sim/constants';
 import { Application } from 'pixi.js';
 import { DX, DY, type Dir, type Entity } from '../core/types';
 import { BUILDING, isBeltKind, isLineKind } from '../data/buildings';
@@ -85,6 +87,8 @@ export class Game {
   tutorial: TutorialState | null = null;
   /** last copied blueprint (paste tool) */
   blueprint: Blueprint | null = null;
+  /** the last scenario win set a personal best */
+  newRecord = false;
   /** the player dismissed the observatory victory dialog */
   megaAck = false;
   /** the player dismissed the scenario result dialog */
@@ -106,7 +110,11 @@ export class Game {
       if (ev.type === 'built') this.audio.play(world.belts.has(ev.e) ? 'belt' : 'place', ev.e && world.tf.get(ev.e) ? Math.sqrt(world.tf.get(ev.e)!.w * world.tf.get(ev.e)!.h) / 2 : 1);
       if (ev.type === 'removed') this.audio.play('demolish', Math.sqrt(ev.w * ev.h) / 2);
       if (ev.type === 'milestone') this.audio.play('milestone');
-      if (ev.type === 'scenario') this.audio.play(ev.result === 'won' ? 'milestone' : 'warn');
+      if (ev.type === 'scenario') {
+        this.audio.play(ev.result === 'won' ? 'milestone' : 'warn');
+        const sc = this.world.scenario;
+        if (ev.result === 'won' && sc) this.newRecord = recordWin(sc.id, ((sc.endTick ?? this.world.tick) - sc.start) / TICK_RATE);
+      }
       if (ev.type === 'research' && ev.done) this.audio.play('research');
       if (ev.type === 'removed' && ev.e === this.selected) this.selected = 0;
       if (ev.type === 'milestone') this.bump();
