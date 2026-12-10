@@ -552,7 +552,10 @@ export class World {
     if (Object.entries(st.needs).every(([k, n]) => (this.mega.delivered[k] ?? 0) >= n)) {
       this.mega.stage++;
       this.mega.delivered = {};
-      if (this.mode === 'career') this.earn(st.reward);
+      if (this.mode === 'career') {
+        this.earn(st.reward);
+        this.stats.reward(st.reward);
+      }
       const last = this.mega.stage >= MEGA_STAGES.length;
       if (last) this.mega.completedAt = this.tick;
       this.emit({ type: 'mega', stage: this.mega.stage, done: last });

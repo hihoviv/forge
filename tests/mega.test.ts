@@ -65,3 +65,16 @@ describe('Grand Observatory', () => {
     expect(w2.mega).toEqual(w.mega);
   });
 });
+
+describe('reward accounting', () => {
+  it('observatory stage rewards show in stats.rewardsTotal and survive save/load', () => {
+    const w = flatWorld(32, 'career');
+    w.credits = 1e6;
+    w.research.done.add('robotics');
+    const e = must(w.build('observatory', 10, 10, 0));
+    for (const [item, n] of Object.entries(MEGA_STAGES[0].needs)) for (let k = 0; k < n; k++) acceptItem(w, e, item, false);
+    expect(w.stats.rewardsTotal).toBe(MEGA_STAGES[0].reward);
+    const w2 = deserializeWorld(JSON.parse(JSON.stringify(serializeWorld(w, 'r'))));
+    expect(w2.stats.rewardsTotal).toBe(MEGA_STAGES[0].reward);
+  });
+});

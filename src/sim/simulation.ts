@@ -60,6 +60,7 @@ function checkMilestones(w: World): void {
     if (milestoneProgress(w, m.id) >= 1) {
       w.milestonesDone.add(m.id);
       w.earn(m.reward);
+      if (w.mode === 'career') w.stats.reward(m.reward);
       w.emit({ type: 'milestone', id: m.id });
       w.notify('good', `Objective complete: ${m.title}${w.mode === 'career' ? ` (+¢${m.reward.toLocaleString()})` : ''}`);
     }

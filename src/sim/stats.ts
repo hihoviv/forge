@@ -32,6 +32,8 @@ export class Stats {
   destroyedTotal: Record<string, number> = {};
   revenueTotal = 0;
   expenseTotal = 0;
+  /** lifetime objective and Observatory stage rewards (not sales revenue) */
+  rewardsTotal = 0;
   /** lifetime running costs (also included in expenseTotal) */
   upkeepTotal = 0;
   readonly upkeepHist = new Float64Array(HISTORY_SECONDS);
@@ -89,6 +91,10 @@ export class Stats {
     this.soldValue[item] = (this.soldValue[item] ?? 0) + value;
     this.curRevenue += value;
     this.revenueTotal += value;
+  }
+  /** credits from objectives and Observatory stages */
+  reward(value: number): void {
+    this.rewardsTotal += value;
   }
   destroyed(item: string, n: number): void {
     this.destroyedTotal[item] = (this.destroyedTotal[item] ?? 0) + n;
@@ -217,9 +223,10 @@ export class Stats {
       revenueTotal: this.revenueTotal,
       expenseTotal: this.expenseTotal,
       upkeepTotal: this.upkeepTotal,
+      rewardsTotal: this.rewardsTotal,
     };
   }
   load(d: Partial<ReturnType<Stats['serialize']>>): void {
-    Object.assign(this, { upkeepTotal: 0 }, d);
+    Object.assign(this, { upkeepTotal: 0, rewardsTotal: 0 }, d);
   }
 }

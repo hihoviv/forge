@@ -185,6 +185,12 @@ function Finance({ game }: { game: Game }) {
           <span className="k">Lifetime spending</span>
           <span className="v mono">{fmtCredits(st.expenseTotal)}</span>
         </div>
+        {w.mode === 'career' && (
+          <div className="kpi" title="Credits paid for completed objectives and Observatory stages">
+            <span className="k">Rewards earned</span>
+            <span className="v mono pos">{fmtCredits(st.rewardsTotal)}</span>
+          </div>
+        )}
       </div>
       <div className="chart-card">
         <div className="row between">
