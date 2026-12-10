@@ -5,12 +5,14 @@ import { inserterSystem } from './systems/inserters';
 import { powerSecond, powerSystem } from './systems/power';
 import { splitterSecond, splitterSystem } from './systems/splitters';
 import { tunnelSystem } from './systems/tunnels';
+import { sensorSystem } from './systems/sensors';
 import { contractsSecond } from './contracts';
 import { crafterSystem, drillSystem, machineSecond, outputSystem } from './systems/machines';
 import type { World } from './world';
 
 /** One fixed-timestep tick of the whole factory. Pure function of world state. */
 export function tickWorld(w: World): void {
+  sensorSystem(w);
   drillSystem(w);
   powerSystem(w);
   crafterSystem(w);

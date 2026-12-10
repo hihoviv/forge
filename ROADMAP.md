@@ -40,7 +40,8 @@ Known Phase 1 simplifications (honest):
 ## Phase 4 — Automation & management 🟡
 - ✅ Machine on/off switch (undoable, saved; switched-off machines draw no fuel or power)
 - ✅ Smart Robotic Arms: item filter + stock limit (keeps a target topped up to N)
-- ⬜ PLC / logic network, sensors
+- ✅ Logic Sensor (unlocked by Process Control): reads an item count behind it; holds every machine within 4 tiles while `item < N` / `item > N` is false
+- ⬜ Full PLC / wired logic networks
 - ⬜ Workers, shifts, management layer
 
 ## Phase 5 — Analytics & polish ⬜

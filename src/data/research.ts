@@ -25,7 +25,7 @@ export const RESEARCH: ResearchDef[] = [
   { id: 'drill_bits', name: 'Hardened Drill Bits', tier: 2, requires: ['steelmaking'], credits: 5000, samples: { steel_plate: 30 }, description: 'Steel-tipped augers: all drills mine 25% faster.', unlocks: {}, bonus: { miningSpeed: 1.25 } },
   { id: 'light_metals', name: 'Light Metals', tier: 2, requires: ['steelmaking'], credits: 7000, samples: { steel_plate: 40 }, description: 'Bauxite smelting and aluminium sheet.', unlocks: { recipes: ['smelt_aluminum', 'press_aluminum_sheet'] } },
   { id: 'motors', name: 'Electric Motors', tier: 3, requires: ['assembly'], credits: 9000, samples: { circuit: 40 }, description: 'Wound motors from gears, plates and wire.', unlocks: { recipes: ['asm_motor'] } },
-  { id: 'process_control', name: 'Process Control', tier: 3, requires: ['assembly'], credits: 12000, samples: { circuit: 60, frame: 10 }, description: 'Automated feedback loops: every furnace, press and assembler crafts 20% faster.', unlocks: {}, bonus: { craftSpeed: 1.2 } },
+  { id: 'process_control', name: 'Process Control', tier: 3, requires: ['assembly'], credits: 12000, samples: { circuit: 60, frame: 10 }, description: 'Automated feedback loops: Logic Sensors, and every furnace, press and assembler crafts 20% faster.', unlocks: { buildings: ['sensor'] }, bonus: { craftSpeed: 1.2 } },
   { id: 'optics', name: 'Optics & Displays', tier: 4, requires: ['motors', 'light_metals', 'masonry'], credits: 16000, samples: { motor: 20, aluminum_sheet: 40, glass: 40 }, description: 'Fused silica and display panels — the most valuable product line.', unlocks: { recipes: ['smelt_silica', 'asm_display'] } },
 ];
 

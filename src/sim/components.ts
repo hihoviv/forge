@@ -141,3 +141,15 @@ export interface TunnelC {
   items: string[];
   pos: number[];
 }
+
+/** Logic sensor: reads `item` stock in the building behind it; holds machines in range while the condition is false. */
+export interface SensorC {
+  dir: Dir;
+  item: string | null;
+  op: '<' | '>';
+  threshold: number;
+  /** last reading */
+  value: number;
+  /** condition result (machines run while true) */
+  out: boolean;
+}

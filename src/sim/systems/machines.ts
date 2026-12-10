@@ -23,7 +23,7 @@ export function utilisation(u: UtilTracker): number {
 
 export function drillSystem(w: World): void {
   for (const [e, d] of w.drills.entries()) {
-    if (w.disabled.has(e)) {
+    if (w.isOff(e)) {
       d.status = 'off';
       continue;
     }
@@ -69,7 +69,7 @@ export function drillSystem(w: World): void {
 
 export function crafterSystem(w: World): void {
   for (const [e, c] of w.crafters.entries()) {
-    if (w.disabled.has(e)) {
+    if (w.isOff(e)) {
       c.status = 'off';
       continue;
     }

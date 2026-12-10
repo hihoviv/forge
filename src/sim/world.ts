@@ -5,7 +5,7 @@ import { ITEM } from '../data/items';
 import { RECIPE } from '../data/recipes';
 import { RESOURCE_BY_INDEX } from '../data/resources';
 import { LOCKED_BUILDINGS, LOCKED_RECIPES, RESEARCH_BY_ID, researchFor } from '../data/research';
-import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform, TunnelC } from './components';
+import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform, TunnelC, SensorC } from './components';
 import type { PowerState } from './systems/power';
 import { newContractState, type ContractState } from './contracts';
 import { newUtil } from './components';
@@ -69,6 +69,7 @@ export class World {
   readonly poles = this.reg.store<PoleC>('pole');
   readonly splitters = this.reg.store<SplitterC>('splitter');
   readonly tunnels = this.reg.store<TunnelC>('tunnel');
+  readonly sensors = this.reg.store<SensorC>('sensor');
 
   credits: number;
   tick = 0;
@@ -91,6 +92,13 @@ export class World {
   contracts: ContractState = newContractState();
   /** machines switched off by the player */
   disabled = new Set<Entity>();
+  /** machines currently held by a logic sensor (recomputed by sensorSystem) */
+  logicOff = new Set<Entity>();
+
+  /** switched off by the player or held by a sensor */
+  isOff(e: Entity): boolean {
+    return this.disabled.has(e) || this.logicOff.has(e);
+  }
 
   private listeners: ((e: WorldEvent) => void)[] = [];
 
@@ -276,6 +284,7 @@ export class World {
       // when restoring a save (explicit id) the saved pairing is applied instead
       if (id === undefined) this.pairTunnel(e);
     }
+    if (def.sensor) this.sensors.set(e, { dir: rot, item: null, op: '<', threshold: 50, value: 0, out: true });
     if (def.splitter) this.splitters.set(e, { dir: rot, buf: [], cursor: 0, filter: null, movedAcc: 0, moved: 0, lastMove: -1e9 });
     if (def.pole) {
       this.poles.set(e, { net: -1 });
@@ -371,6 +380,7 @@ export class World {
     }
     const { kind, x, y, w, h } = t;
     this.disabled.delete(e);
+    this.logicOff.delete(e);
     this.reg.destroy(e);
     this.topologyDirty = true;
     this.powerDirty = true;
@@ -401,6 +411,8 @@ export class World {
     if (b) b.dir = rot;
     const ins = this.inserters.get(e);
     if (ins) ins.dir = rot;
+    const sn = this.sensors.get(e);
+    if (sn) sn.dir = rot;
     const sp = this.splitters.get(e);
     if (sp) sp.dir = rot;
     this.topologyDirty = true;

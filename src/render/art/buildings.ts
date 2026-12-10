@@ -286,6 +286,17 @@ function pole(s: Scene): void {
   s.box(0.43, 0.43, 2.45, 0.14, 0.14, 0.05, PAL.teal, { layer: 2.45, bevel: false });
 }
 
+function sensor(s: Scene): void {
+  s.box(0.16, 0.16, 0, 0.68, 0.68, 0.08, PAL.concreteDark, { bevel: false });
+  // probe reaching back toward the watched building
+  s.box(0.02, 0.44, 0.18, 0.3, 0.12, 0.08, PAL.orange, { layer: 0.18, bevel: false });
+  // control cabinet with a small display panel
+  const screen: FaceDeco = (P, F) => P.panel(F, 0.18, 0.3, 0.82, 0.75, '#0d2a2a', PAL.teal);
+  s.box(0.3, 0.26, 0.08, 0.44, 0.48, 0.5, PAL.steel, { metal: true, deco: { front: screen }, top: '#3a424c', layer: 0.08 });
+  // antenna mast
+  s.box(0.6, 0.3, 0.58, 0.05, 0.05, 0.38, '#9aa3ad', { layer: 0.58, bevel: false });
+}
+
 function splitter(s: Scene): void {
   s.box(0.06, 0.06, 0, 0.88, 0.88, 0.1, PAL.steelDark, { bevel: false });
   // intake hood at the back (orange) and housing
@@ -356,6 +367,7 @@ export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
   tunnel_out: { draw: (s) => tunnelPiece(s, true), maxZ: 0.6, shadowH: 0.45, anchors: {}, hasFront: false, defKind: 'tunnel' },
   lab: { draw: lab, maxZ: 2.1, shadowH: 1.2, anchors: { lamp: [1.48, 1.43, 1.95], window: [1, 1, 0.55] }, hasFront: false },
   splitter: { draw: splitter, maxZ: 0.6, shadowH: 0.3, anchors: { item: [0.55, 0.5, 0.32] }, hasFront: false },
+  sensor: { draw: sensor, maxZ: 1.05, shadowH: 0.7, anchors: { lamp: [0.62, 0.32, 0.98], item: [0.52, 0.5, 0.62] }, hasFront: false },
   pole: { draw: pole, maxZ: 2.6, shadowH: 2.4, anchors: { wire: [0.5, 0.5, 2.3] }, hasFront: false },
 };
 

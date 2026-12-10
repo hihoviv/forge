@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { DX, DY, type Dir, type Entity } from '../core/types';
+import { sensorTargets } from '../sim/systems/sensors';
 import { BUILDING } from '../data/buildings';
 import { footprint, portTarget, worldPorts } from '../sim/geometry';
 import type { Simulation } from '../sim/simulation';
@@ -518,6 +519,21 @@ export class GameRenderer {
         this.catenary(this.overlayGfx, pa, this.wirePoint(e));
       }
       this.overlayGfx.stroke({ width: 1.5, color: 0x7dffb0, alpha: 0.85 });
+    }
+    // logic sensor: control area, the watched building and the machines it holds
+    const sensorAt = ghostKind === 'sensor' ? pv.ghosts[pv.ghosts.length - 1] : pv.selected && w.sensors.has(pv.selected) ? w.tf.get(pv.selected)! : null;
+    if (sensorAt) {
+      const r = BUILDING.sensor.sensor!.range;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (w.inBounds(sensorAt.x + dx, sensorAt.y + dy)) this.tileOv('tile_fill', sensorAt.x + dx, sensorAt.y + dy, 0xb48cff, 0.1);
+      const src = w.entityAt(sensorAt.x - DX[sensorAt.rot], sensorAt.y - DY[sensorAt.rot]);
+      const st = w.tf.get(src);
+      if (st) for (let dy = 0; dy < st.h; dy++) for (let dx = 0; dx < st.w; dx++) this.tileOv('tile_line', st.x + dx, st.y + dy, 0xffa94d, 0.9);
+      if (pv.selected && w.sensors.has(pv.selected))
+        for (const m of sensorTargets(w, pv.selected)) {
+          const mt = w.tf.get(m)!;
+          const held = w.logicOff.has(m);
+          for (let dy = 0; dy < mt.h; dy++) for (let dx = 0; dx < mt.w; dx++) this.tileOv('tile_line', mt.x + dx, mt.y + dy, held ? 0xe5484d : 0xb48cff, 0.75);
+        }
     }
     if (pv.hover) this.tileOv('tile_line', pv.hover.x, pv.hover.y, 0xffffff, 0.45);
     for (const e of pv.demolish) {

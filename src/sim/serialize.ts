@@ -1,5 +1,5 @@
 import type { Dir } from '../core/types';
-import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, SellerC, SplitterC, StorageC, TunnelC } from './components';
+import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, SensorC, SellerC, SplitterC, StorageC, TunnelC } from './components';
 import { generateTerrain, type TerrainData } from './worldgen';
 import { World, type GameMode } from './world';
 
@@ -17,6 +17,7 @@ export interface SaveEntity {
   storage?: StorageC;
   inserter?: Pick<InserterC, 'arm' | 'held' | 'state' | 'moved'> & Partial<Pick<InserterC, 'filter' | 'limit'>>;
   off?: true;
+  sensor?: Pick<SensorC, 'item' | 'op' | 'threshold'>;
   seller?: SellerC;
   tunnel?: Pick<TunnelC, 'mode' | 'partner' | 'items' | 'pos'>;
   splitter?: Pick<SplitterC, 'buf' | 'cursor' | 'filter'>;
@@ -93,6 +94,8 @@ export function serializeWorld(w: World, name: string): SaveFile {
     const ins = w.inserters.get(id);
     if (ins) se.inserter = { arm: ins.arm, held: ins.held, state: ins.state, moved: ins.moved, filter: ins.filter, limit: ins.limit };
     if (w.disabled.has(id)) se.off = true;
+    const sn = w.sensors.get(id);
+    if (sn) se.sensor = { item: sn.item, op: sn.op, threshold: sn.threshold };
     const sel = w.sellers.get(id);
     if (sel) se.seller = clone(sel);
     const tn = w.tunnels.get(id);
@@ -148,6 +151,7 @@ export function deserializeWorld(save: SaveFile, terrain?: TerrainData): World {
     if (se.storage) Object.assign(w.storages.get(e)!, se.storage);
     if (se.inserter) Object.assign(w.inserters.get(e)!, { filter: null, limit: null, ...se.inserter });
     if (se.off) w.disabled.add(e);
+    if (se.sensor) Object.assign(w.sensors.get(e)!, se.sensor);
     if (se.seller) Object.assign(w.sellers.get(e)!, se.seller);
     if (se.tunnel) Object.assign(w.tunnels.get(e)!, { mode: se.tunnel.mode, partner: se.tunnel.partner, items: [...se.tunnel.items], pos: [...se.tunnel.pos] });
     if (se.splitter) Object.assign(w.splitters.get(e)!, { buf: [...se.splitter.buf], cursor: se.splitter.cursor, filter: se.splitter.filter });

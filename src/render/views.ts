@@ -121,7 +121,7 @@ export class BuildingView {
     } else if (t.kind === 'lab') {
       const [wx, wy] = off('window');
       this.addGlow('window', wx, wy, 0x5fe3d6, 0.8);
-    } else if (t.kind === 'splitter') {
+    } else if (t.kind === 'splitter' || t.kind === 'sensor') {
       this.held = new Sprite(Texture.EMPTY);
       this.held.anchor.set(0.5, 0.65);
       const [ix, iy] = off('item');
@@ -277,6 +277,13 @@ export class BuildingView {
         const [wx, wy, wz] = armWrist(a);
         this.held!.texture = this.atlas.tex(`item_${ins.held}`);
         this.held!.position.set(isoX(0.5 + wx, 0.5 + wy), isoY(0.5 + wx, 0.5 + wy) - wz * Z_PX + 2);
+        this.held!.visible = true;
+      } else this.held!.visible = false;
+    } else if (this.kind === 'sensor') {
+      const sn = w.sensors.get(e)!;
+      status = !sn.item ? 'waiting' : sn.out ? 'working' : 'blocked';
+      if (sn.item) {
+        this.held!.texture = this.atlas.tex(`item_${sn.item}`);
         this.held!.visible = true;
       } else this.held!.visible = false;
     } else if (this.kind === 'storage') {

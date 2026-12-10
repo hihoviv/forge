@@ -9,6 +9,7 @@ import { utilisation } from '../../sim/systems/machines';
 import { inputCap, storageUsedSlots } from '../../sim/transfer';
 import { TICK_RATE } from '../../sim/constants';
 import { explain } from '../explain';
+import { sensorTargets } from '../../sim/systems/sensors';
 import { itemIconUrl } from '../icons';
 import { fmtCredits, fmtNum, fmtTime } from '../format';
 import { Sparkline } from './Sparkline';
@@ -72,6 +73,7 @@ export function Inspector({ game }: { game: Game }) {
   const ins = w.inserters.get(e);
   const sel = w.sellers.get(e);
   const gen = w.generators.get(e);
+  const sn = w.sensors.get(e);
   const isPole = w.poles.has(e);
   const electric = !!def.crafter?.electric;
   const switchable = !!(c || d || ins || gen || w.splitters.has(e));
@@ -315,6 +317,55 @@ export function Inspector({ game }: { game: Game }) {
           </div>
           <div className="slots">
             {b.items.map((it, i) => <ItemSlot key={i} item={it} count={1} />)}
+          </div>
+        </div>
+      )}
+
+      {sn && (
+        <div className="section">
+          <div className="label">Watch item (in the building behind)</div>
+          <select
+            className="input"
+            value={sn.item ?? ''}
+            onChange={(ev) => {
+              sn.item = ev.target.value || null;
+              game.bump();
+            }}
+          >
+            <option value="">— choose an item —</option>
+            {ITEMS.map((it) => (
+              <option key={it.id} value={it.id}>
+                {it.name}
+              </option>
+            ))}
+          </select>
+          <div className="label">Run machines in range while</div>
+          <div className="row">
+            <span className="mono" style={{ whiteSpace: 'nowrap' }}>{sn.item ? itemName(sn.item) : 'count'}</span>
+            <select className="input" style={{ width: '3.6rem' }} value={sn.op} onChange={(ev) => { sn.op = ev.target.value as '<' | '>'; game.bump(); }}>
+              <option value="<">&lt;</option>
+              <option value=">">&gt;</option>
+            </select>
+            <input
+              className="input mono"
+              type="number"
+              min={0}
+              max={9999}
+              value={sn.threshold}
+              onChange={(ev) => {
+                const v = parseInt(ev.target.value, 10);
+                sn.threshold = Number.isFinite(v) ? Math.max(0, Math.min(9999, v)) : 0;
+                game.bump();
+              }}
+            />
+          </div>
+          <div className="kv">
+            <span>Reading</span>
+            <span className="mono">{sn.item ? fmtNum(sn.value) : '—'}</span>
+            <span>Output</span>
+            <span className={sn.out ? 'pos' : 'neg'}>{sn.out ? 'RUN' : 'HOLD'}</span>
+            <span>Machines in range</span>
+            <span className="mono">{sensorTargets(w, e).length}</span>
           </div>
         </div>
       )}

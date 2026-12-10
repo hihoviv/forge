@@ -40,6 +40,8 @@ export interface BuildingDef {
   tunnel?: { maxGap: number };
   /** consumes research samples for the active project */
   lab?: true;
+  /** logic sensor: controls switchable machines within `range` tiles */
+  sensor?: { range: number };
   seller?: true;
   /** visual: emits smoke when working */
   chimney?: boolean;
@@ -189,6 +191,19 @@ export const BUILDINGS: BuildingDef[] = [
     inputs: [],
     outputs: [],
     pole: { reach: 9, supply: 3 },
+  },
+  {
+    id: 'sensor',
+    name: 'Logic Sensor',
+    category: 'power',
+    w: 1,
+    h: 1,
+    cost: 150,
+    hotkey: 'y',
+    description: 'Reads the stock of one item in the building behind it. While its condition (e.g. “iron plate < 50”) is false, it holds every machine within 4 tiles. Use it to stop over-production or save fuel.',
+    inputs: [],
+    outputs: [],
+    sensor: { range: 4 },
   },
   {
     id: 'lab',

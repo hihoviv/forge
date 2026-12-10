@@ -72,7 +72,7 @@ function drop(w: World, e: Entity, item: string, simulate: boolean): boolean {
 
 export function inserterSystem(w: World): void {
   for (const [e, ins] of w.inserters.entries()) {
-    if (w.disabled.has(e)) {
+    if (w.isOff(e)) {
       ins.status = 'off';
       continue;
     }

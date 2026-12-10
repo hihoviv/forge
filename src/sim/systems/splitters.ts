@@ -14,7 +14,7 @@ function exits(dir: Dir): Dir[] {
  */
 export function splitterSystem(w: World): void {
   for (const [e, sp] of w.splitters.entries()) {
-    if (!sp.buf.length || w.disabled.has(e)) continue;
+    if (!sp.buf.length || w.isOff(e)) continue;
     const t = w.tf.get(e)!;
     const item = sp.buf[0];
     const all = exits(sp.dir);

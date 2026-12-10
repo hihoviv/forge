@@ -20,6 +20,16 @@ export function explain(w: World, e: Entity): Explanation {
   if (!t) return { label: 'Removed', tone: 'idle', detail: '' };
   const def = BUILDING[t.kind];
   if (w.disabled.has(e)) return { label: 'Switched off', tone: 'idle', detail: 'Turned off by you. It keeps its contents and draws no power or fuel. Use “Turn on” to resume.' };
+  if (w.logicOff.has(e))
+    return { label: 'Held by sensor', tone: 'warn', detail: 'A Logic Sensor within 4 tiles has a condition that is currently false, so this machine is paused. It resumes automatically when the condition is met again.' };
+  const sn = w.sensors.get(e);
+  if (sn) {
+    if (!sn.item) return { label: 'Not configured', tone: 'idle', detail: 'Choose an item and a condition in the inspector. The sensor reads the building behind it.' };
+    const cond = `${itemName(sn.item)} ${sn.op} ${sn.threshold}`;
+    return sn.out
+      ? { label: 'Condition met', tone: 'good', detail: `${cond} is true (reading ${sn.value}). Machines within 4 tiles may run.` }
+      : { label: 'Holding machines', tone: 'warn', detail: `${cond} is false (reading ${sn.value}). Machines within 4 tiles are paused until it becomes true.` };
+  }
   const c = w.crafters.get(e);
   if (c) {
     const r = c.recipe ? RECIPE[c.recipe] : null;
