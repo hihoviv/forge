@@ -77,7 +77,7 @@ export function Planner({ game }: { game: Game }) {
         {Object.entries(plan.raw).map(([it, r]) => (
           <span key={it} className="chip">
             <img className="ico16" src={itemIconUrl(it)} alt="" /> {ITEM[it].name} <b className="mono">{fmtNum(r)}/min</b>
-            {plan.drills[it] !== undefined && <span className="muted"> · {Math.ceil(plan.drills[it] - 1e-9)} drills</span>}
+            {plan.drills[it] !== undefined && <span className="muted"> · {plural(Math.ceil(plan.drills[it] - 1e-9), 'drill')}</span>}
             {ITEM[it].fluid && <span className="muted"> · pumped</span>}
           </span>
         ))}
@@ -85,20 +85,20 @@ export function Planner({ game }: { game: Game }) {
       <div className="kv">
         <span>Coal burned by furnaces &amp; presses</span>
         <span className="mono">
-          {fmtNum(plan.fuel)}/min{plan.fuel > 0 ? ` · ${Math.ceil(plan.fuel / plan.drillRate - 1e-9)} more coal drill(s)` : ''}
+          {plan.fuel > 0 ? `${fmtNum(plan.fuel)}/min · ${plural(Math.ceil(plan.fuel / plan.drillRate - 1e-9), 'more coal drill')}` : 'none'}
         </span>
         <span>Electricity at full load</span>
         <span className="mono">
-          {fmtNum(plan.powerKW)} kW{plan.powerKW > 0 ? ` · ${Math.ceil(plan.generators - 1e-9)} Coal Generator(s)` : ''}
+          {plan.powerKW > 0 ? `${fmtNum(plan.powerKW)} kW · ${plural(Math.ceil(plan.generators - 1e-9), 'Coal Generator')}` : 'none'}
         </span>
       </div>
       {plan.steps.length > 0 && (
         <div className="kv">
           <span>Build cost (machines, drills, generators)</span>
           <span className="mono">{fmtCredits(eco.buildCost)}</span>
-          <span>Selling the output</span>
-          <span className="mono">
-            {fmtCredits(eco.revenue)}/min − {fmtCredits(eco.upkeep)}/min running costs
+          <span>Profit from selling it</span>
+          <span className="mono" title={`${fmtCredits(eco.revenue)}/min sales − ${fmtCredits(eco.upkeep)}/min running costs`}>
+            {fmtCredits(eco.revenue - eco.upkeep)}/min
           </span>
           <span>Pays for itself in</span>
           <span className={'mono ' + (isFinite(eco.payback) ? 'pos' : 'neg')}>{isFinite(eco.payback) ? `${fmtNum(eco.payback)} min` : 'never at current prices'}</span>
@@ -107,4 +107,8 @@ export function Planner({ game }: { game: Game }) {
       <div className="muted small">Counts assume machines run flat out with current research bonuses. Prices are today's market prices; belts, arms and poles are not included. Locked recipes are shown dimmed.</div>
     </div>
   );
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
 }

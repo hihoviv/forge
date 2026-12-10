@@ -360,3 +360,4 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .bp-lib .row.gap { gap: 0.4rem; }
 .bp-list { overflow-y: auto; display: flex; flex-direction: column; gap: 0.3rem; }
 .bp-row { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; background: #0e1115; }
+.planner .kv { margin-bottom: 0.5rem; }
