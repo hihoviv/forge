@@ -198,13 +198,19 @@ export class World {
     if (this.mode === 'sandbox') return;
     this.credits += value;
   }
-  /** return previously spent credits (demolition, cancelled research) */
+  private debtWarnedAt = -Infinity;
   /** running costs may take the balance below zero; construction is then blocked until it recovers */
   payUpkeep(value: number): void {
     if (this.mode === 'sandbox' || value <= 0) return;
+    const was = this.credits;
     this.credits -= value;
     this.stats.upkeep(value);
+    if (was >= 0 && this.credits < 0 && this.tick - this.debtWarnedAt > 60 * TICK_RATE) {
+      this.debtWarnedAt = this.tick;
+      this.notify('warn', 'In debt: running costs exceed income. Sell goods or demolish idle machines (full refund) to recover.');
+    }
   }
+  /** return previously spent credits (demolition, cancelled research) */
   earnRefund(value: number): void {
     if (this.mode === 'sandbox') return;
     this.credits += value;

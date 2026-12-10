@@ -37,9 +37,9 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
         <span className="logo">FORGE</span>
         <span className="mode-chip">{w.mode}</span>
       </div>
-      <div className="stat-block" title="Available credits">
-        <span className="k">Credits</span>
-        <span className="v mono accent">{fmtCredits(w.credits)}</span>
+      <div className="stat-block" title={w.credits < 0 ? 'In debt: running costs exceed income. Construction is blocked until the balance is positive. Sell goods, or demolish idle machines for a full refund.' : 'Available credits'}>
+        <span className="k">{w.credits < 0 ? 'In debt' : 'Credits'}</span>
+        <span className={'v mono ' + (w.credits < 0 ? 'neg' : 'accent')}>{fmtCredits(w.credits)}</span>
       </div>
       <div className="stat-block" title="Operating profit: shipment revenue minus machine running costs over the last minute. Construction spending is shown in Stats → Finance.">
         <span className="k">Profit / min</span>
