@@ -5,6 +5,7 @@ import { readSave } from './persistence/saves';
 import type { GameMode } from './sim/world';
 import { Menu } from './ui/components/Menu';
 import { GameView } from './ui/components/GameView';
+import { ErrorBoundary } from './ui/components/ErrorBoundary';
 import { applyUiScale } from './ui/settings';
 
 type Screen = { s: 'menu' } | { s: 'loading'; text: string } | { s: 'game'; game: Game } | { s: 'error'; text: string };
@@ -60,5 +61,9 @@ export function App() {
         <button className="btn" onClick={() => setScreen({ s: 'menu' })}>Back</button>
       </div>
     );
-  return <GameView key={screen.game.saveName + screen.game.world.seed} game={screen.game} onExit={exit} />;
+  return (
+    <ErrorBoundary key={screen.game.saveName + screen.game.world.seed} game={screen.game} onExit={exit}>
+      <GameView game={screen.game} onExit={exit} />
+    </ErrorBoundary>
+  );
 }

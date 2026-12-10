@@ -7,6 +7,7 @@ import { RESOURCE_BY_INDEX } from '../data/resources';
 import { LOCKED_BUILDINGS, LOCKED_RECIPES, RESEARCH_BY_ID, researchFor } from '../data/research';
 import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform, TunnelC } from './components';
 import type { PowerState } from './systems/power';
+import { newContractState, type ContractState } from './contracts';
 import { newUtil } from './components';
 import { DAY_TICKS, EXPLORE_RADIUS, H_MOUNTAIN, H_WATER, LEVEL_COST, STARTING_CREDITS, TICK_RATE, TREE_CLEAR_COST } from './constants';
 import { footprint, worldPorts } from './geometry';
@@ -87,6 +88,7 @@ export class World {
   research = { done: new Set<string>(), active: null as string | null, delivered: {} as Record<string, number> };
   /** market saturation multiplier per item (1 = base price) */
   market: Record<string, number> = {};
+  contracts: ContractState = newContractState();
 
   private listeners: ((e: WorldEvent) => void)[] = [];
 

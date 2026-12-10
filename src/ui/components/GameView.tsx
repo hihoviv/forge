@@ -10,6 +10,7 @@ import { Objectives } from './Objectives';
 import { Toasts, NotesPanel } from './Notifications';
 import { HelpOverlay } from './Help';
 import { ResearchPanel } from './Research';
+import { ContractsPanel } from './Contracts';
 import { CursorTip, TileInfo, PerfOverlay } from './Overlays';
 
 export type Panel = Game['panel'];
@@ -39,6 +40,7 @@ export function GameView({ game, onExit }: { game: Game; onExit: () => void }) {
       else if (k === 'h' || k === '?') game.togglePanel('help');
       else if (k === 'n') game.togglePanel('notes');
       else if (k === 't') game.togglePanel('research');
+      else if (k === 'c') game.togglePanel('contracts');
       else if (k === 'escape') game.setPanel(null);
     };
     window.addEventListener('keydown', onKey);
@@ -64,6 +66,7 @@ export function GameView({ game, onExit }: { game: Game; onExit: () => void }) {
           {panel === 'stats' && <StatsPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'notes' && <NotesPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'help' && <HelpOverlay onClose={() => setPanel(null)} />}
+          {panel === 'contracts' && <ContractsPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'research' && <ResearchPanel game={game} onClose={() => setPanel(null)} />}
           <Inspector game={game} />
           <Toolbar game={game} />

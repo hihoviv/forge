@@ -5,6 +5,7 @@ import { inserterSystem } from './systems/inserters';
 import { powerSecond, powerSystem } from './systems/power';
 import { splitterSecond, splitterSystem } from './systems/splitters';
 import { tunnelSystem } from './systems/tunnels';
+import { contractsSecond } from './contracts';
 import { crafterSystem, drillSystem, machineSecond, outputSystem } from './systems/machines';
 import type { World } from './world';
 
@@ -25,6 +26,7 @@ export function tickWorld(w: World): void {
     powerSecond(w, TICK_RATE);
     splitterSecond(w);
     w.marketSecond();
+    contractsSecond(w);
     w.stats.roll(w.mode === 'sandbox' ? 0 : w.credits);
     checkMilestones(w);
   }

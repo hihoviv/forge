@@ -67,6 +67,11 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
         <button className={overlay === 'status' ? 'on' : ''} onClick={() => game.setOverlay('status')} title="Machine status overlay (O)">◉ Status</button>
         <button className={overlay === 'power' ? 'on' : ''} onClick={() => game.setOverlay('power')} title="Power grid overlay (G): pole coverage & connections">⚡ Power</button>
         <button className={panel === 'stats' ? 'on' : ''} onClick={() => toggle('stats')} title="Production statistics (P)">▤ Stats</button>
+        {game.world.mode === 'career' && (
+          <button className={panel === 'contracts' ? 'on' : ''} onClick={() => toggle('contracts')} title="Contracts (C)">
+            ✎ Contracts{game.world.contracts.active.length ? ` ${game.world.contracts.active.length}` : ''}
+          </button>
+        )}
         <button className={panel === 'research' ? 'on' : ''} onClick={() => toggle('research')} title="Research (T)">
           ⚗ {researchLabel(game)}
         </button>

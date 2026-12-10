@@ -53,6 +53,12 @@ export class Stats {
     this.curRevenue += value;
     this.revenueTotal += value;
   }
+  /** revenue not tied to a market sale (contract payouts) */
+  bonusRevenue(item: string, value: number): void {
+    this.soldValue[item] = (this.soldValue[item] ?? 0) + value;
+    this.curRevenue += value;
+    this.revenueTotal += value;
+  }
   destroyed(item: string, n: number): void {
     this.destroyedTotal[item] = (this.destroyedTotal[item] ?? 0) + n;
   }

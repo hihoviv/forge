@@ -45,6 +45,7 @@ export interface SaveFile {
   builtTotal: Record<string, number>;
   research?: { done: string[]; active: string | null; delivered: Record<string, number> };
   market?: Record<string, number>;
+  contracts?: import('./contracts').ContractState;
 }
 
 function packBits(a: Uint8Array): string {
@@ -120,6 +121,7 @@ export function serializeWorld(w: World, name: string): SaveFile {
     builtTotal: { ...w.builtTotal },
     research: { done: [...w.research.done], active: w.research.active, delivered: { ...w.research.delivered } },
     market: { ...w.market },
+    contracts: clone(w.contracts),
   };
 }
 
@@ -154,5 +156,6 @@ export function deserializeWorld(save: SaveFile, terrain?: TerrainData): World {
   w.builtTotal = { ...save.builtTotal };
   if (save.research) w.research = { done: new Set(save.research.done), active: save.research.active, delivered: { ...save.research.delivered } };
   w.market = { ...(save.market ?? {}) };
+  if (save.contracts) w.contracts = JSON.parse(JSON.stringify(save.contracts));
   return w;
 }

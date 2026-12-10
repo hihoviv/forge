@@ -70,7 +70,22 @@ export class Game {
     });
   }
 
+  private mounting: Promise<void> | null = null;
+  /** Attach to a host element. Re-mounting (e.g. after a UI error) re-parents the existing canvas. */
   async mount(host: HTMLElement): Promise<void> {
+    if (this.mounting) {
+      await this.mounting;
+      if (this.app && this.app.canvas.parentElement !== host) {
+        host.appendChild(this.app.canvas);
+        this.app.resizeTo = host;
+      }
+      return;
+    }
+    this.mounting = this.init(host);
+    return this.mounting;
+  }
+
+  private async init(host: HTMLElement): Promise<void> {
     const app = new Application();
     await app.init({
       resizeTo: host,
@@ -145,7 +160,7 @@ export class Game {
     this.bump();
   }
   /** which HUD panel is open (owned here so any part of the UI can open one) */
-  panel: 'stats' | 'help' | 'notes' | 'settings' | 'research' | null = null;
+  panel: 'stats' | 'help' | 'notes' | 'settings' | 'research' | 'contracts' | null = null;
   setPanel(p: Game['panel']): void {
     this.panel = p;
     this.bump();

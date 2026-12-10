@@ -265,3 +265,11 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .bcard img { width: clamp(2.4rem, 2.9vw, 3.5rem); height: clamp(2.4rem, 2.9vw, 3.5rem); }
 .bcard .nm { font-size: 0.58rem; }
 .tileinfo { bottom: 8.4rem; }
+
+/* ------------------------------------------------ contracts */
+.contracts { position: absolute; left: 0.8rem; top: 4rem; width: 27rem; max-height: calc(100vh - 13rem); overflow: auto; z-index: 11; animation: slidein 0.16s ease-out; }
+.contract { display: flex; gap: 0.6rem; align-items: center; background: #12161b; border: 1px solid var(--line); border-radius: 6px; padding: 0.45rem 0.55rem; margin-bottom: 0.35rem; }
+.contract.active { border-left: 3px solid var(--orange); }
+.contract img { width: 2.4rem; height: 2.4rem; }
+.contract .c-main { flex: 1; min-width: 0; font-size: 0.85rem; }
+.contract .btn { font-size: 0.78rem; padding: 0.35rem 0.6rem; white-space: nowrap; }

@@ -6,6 +6,7 @@ import { BELT_SPACING } from './constants';
 import type { BeltC, CrafterC, StorageC } from './components';
 import type { World } from './world';
 import { tunnelAccept } from './systems/tunnels';
+import { contractDeliver } from './contracts';
 
 /**
  * Item hand-off rules. Every transfer between two entities goes through here so that
@@ -99,6 +100,10 @@ export function acceptItem(w: World, e: Entity, item: string, simulate: boolean)
   }
   const sel = w.sellers.get(e);
   if (sel) {
+    if (contractDeliver(w, item, simulate)) {
+      if (!simulate) sel.sold[item] = (sel.sold[item] ?? 0) + 1;
+      return true;
+    }
     const price = w.itemPrice(item);
     if (price <= 0) return false;
     if (!simulate) {
