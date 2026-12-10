@@ -31,6 +31,8 @@ export interface SaveFile {
   nextId: number;
   /** tiles whose tree was cleared */
   treesCleared: number[];
+  /** [tile, height] for tiles levelled by terrain preparation */
+  heights?: [number, number][];
   /** [tile, amount] for every resource tile whose amount changed */
   resources: [number, number][];
   explored: string;
@@ -56,8 +58,10 @@ export function serializeWorld(w: World, name: string): SaveFile {
   const base = generateTerrain(w.seed, w.size);
   const treesCleared: number[] = [];
   const resources: [number, number][] = [];
+  const heights: [number, number][] = [];
   const t = w.terrain;
   for (let i = 0; i < t.tree.length; i++) {
+    if (base.height[i] !== t.height[i]) heights.push([i, t.height[i]]);
     if (base.tree[i] && !t.tree[i]) treesCleared.push(i);
     if (t.resource[i] && base.amount[i] !== t.amount[i]) resources.push([i, t.amount[i]]);
   }
@@ -96,6 +100,7 @@ export function serializeWorld(w: World, name: string): SaveFile {
     tick: w.tick,
     nextId: w.reg.peekNextId,
     treesCleared,
+    heights,
     resources,
     explored: packBits(w.explored),
     entities,
@@ -111,6 +116,7 @@ export function deserializeWorld(save: SaveFile, terrain?: TerrainData): World {
   const t = terrain ?? generateTerrain(save.seed, save.size);
   for (const i of save.treesCleared) t.tree[i] = 0;
   for (const [i, a] of save.resources) t.amount[i] = a;
+  for (const [i, hh] of save.heights ?? []) t.height[i] = hh;
   const w = new World(t, save.mode);
   unpackBits(save.explored, w.explored);
   w.credits = save.mode === 'sandbox' ? Infinity : (save.credits ?? 0);

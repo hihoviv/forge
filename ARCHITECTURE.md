@@ -1,0 +1,37 @@
+# FORGE Architecture
+
+```
+src/
+  core/        engine-agnostic utilities: RNG, noise, ECS registry, shared types
+  data/        all game content as plain data (items, resources, recipes, buildings, milestones)
+  sim/         deterministic simulation — no DOM, no Pixi
+    world.ts         World: terrain, entity stores, occupancy grid, economy, events
+    systems/         belts, machines (drills/crafters/outputs), inserters
+    simulation.ts    fixed 60 Hz stepper (tick order: drills → crafters → outputs → inserters → belts)
+    commands.ts      undo/redo history
+    serialize.ts     versioned save format (seed + diffs)
+    worldgen*.ts     terrain generation (runs in a Web Worker)
+  persistence/ IndexedDB save slots
+  render/      PixiJS v8 renderer
+    art/             procedural Canvas2D painters → texture atlas (no external assets)
+    terrainLayer.ts  chunked ground, water animation, fog
+    views.ts         per-building animated views
+    renderer.ts      layers, depth sorting, belts/items, shadows, lights, overlays
+  input/       pointer/keyboard → game commands
+  game/        Game: owns World + Simulation + Renderer + Input; external store for React
+  ui/          React HUD (reads Game via useSyncExternalStore, sends commands back)
+tests/         vitest: simulation correctness
+```
+
+## Principles
+- **Simulation is authoritative and headless.** Everything in `sim/` runs in Node tests. The renderer only reads world state and subscribes to world events (`built`, `removed`, `terrain`, …).
+- **Fixed timestep.** 60 ticks/s, speed multipliers run more ticks per frame (capped; `lagging` flag when capped).
+- **Data-driven content.** Buildings declare footprint, ports, components; adding a recipe or item needs no code.
+- **Determinism.** Seeded worldgen; saves store only diffs from the regenerated base map. Save→load→continue is tested to stay in lockstep.
+- **Real numbers only.** Every statistic shown comes from the `Stats` counters; conservation tests ensure items are never created or lost.
+
+## Coordinates
+Tile (x, y) → screen: `isoX = (x − y)·32`, `isoY = (x + y)·16 − level·12`. Directions 0=E, 1=S, 2=W, 3=N.
+
+## Performance
+Simulation cost ~0.01 ms/tick for the starter factory. Rendering uses a shared atlas, pooled item sprites and particles, chunk culling and LRU eviction.

@@ -115,6 +115,17 @@ describe('construction', () => {
     expect(w.credits).toBe(c0 - chk.cost + 250);
   });
 
+  it('levels uneven ground for a fee and saves the new heights', () => {
+    const w = flatWorld(32, 'career');
+    w.terrain.height[w.idx(10, 10)] = 2;
+    const chk = w.checkPlacement('storage', 10, 10, 0);
+    expect(chk.ok).toBe(true);
+    expect(chk.leveled).toBe(1);
+    expect(chk.level).toBe(1);
+    must(w.build('storage', 10, 10, 0));
+    expect(w.terrain.height[w.idx(10, 10)]).toBe(1);
+  });
+
   it('undo / redo restore construction', () => {
     const w = flatWorld(32);
     const h = new History(w);

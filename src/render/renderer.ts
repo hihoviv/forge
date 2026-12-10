@@ -1,0 +1,468 @@
+import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { DX, DY, type Dir, type Entity } from '../core/types';
+import { BUILDING } from '../data/buildings';
+import { footprint, portTarget, worldPorts } from '../sim/geometry';
+import type { Simulation } from '../sim/simulation';
+import type { World, WorldEvent } from '../sim/world';
+import { AtlasBuilder } from './atlas';
+import { BELT_FRAMES, beltItemPos, registerBeltArt } from './art/belts';
+import { ART, registerBuildingArt } from './art/buildings';
+import { registerFxArt } from './art/fx';
+import { registerItemArt } from './art/items';
+import { registerTerrainArt } from './art/terrain';
+import { Camera } from './camera';
+import { elev, isoX, isoY, screenToTile, Z_PX } from './iso';
+import { Particles } from './particles';
+import { TerrainLayer } from './terrainLayer';
+import { BuildingView, footprintCenter, type FrameCtx } from './views';
+
+export interface Ghost {
+  kind: string;
+  x: number;
+  y: number;
+  rot: Dir;
+  ok: boolean;
+}
+
+/** What the input layer wants drawn on top of the world this frame. */
+export interface PreviewSpec {
+  hover: { x: number; y: number } | null;
+  ghosts: Ghost[];
+  demolish: Entity[];
+  selected: Entity;
+  showPorts: boolean;
+}
+
+export type OverlayMode = 'none' | 'logistics' | 'status';
+
+let sharedAtlas: AtlasBuilder | null = null;
+
+/** Paint all procedural art once per page load (≈ a few hundred ms). */
+export function buildAtlas(): AtlasBuilder {
+  if (sharedAtlas) return sharedAtlas;
+  const a = new AtlasBuilder(2);
+  registerTerrainArt(a);
+  registerBeltArt(a);
+  registerItemArt(a);
+  registerFxArt(a);
+  registerBuildingArt(a);
+  a.build();
+  sharedAtlas = a;
+  return a;
+}
+
+function smoothstep(a: number, b: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+export class GameRenderer {
+  readonly camera: Camera;
+  readonly cameraRoot = new Container();
+  readonly worldRoot = new Container();
+  readonly ground = new Container({ sortableChildren: true });
+  readonly beltLayer = new Container();
+  readonly itemLayer = new Container();
+  readonly shadows = new Graphics();
+  readonly objects = new Container({ sortableChildren: true });
+  readonly particleLayer = new Container();
+  readonly fog = new Container();
+  readonly lights = new Container();
+  readonly overlay = new Container();
+  readonly terrain: TerrainLayer;
+  readonly particles: Particles;
+
+  private views = new Map<Entity, BuildingView>();
+  private belts = new Map<Entity, Sprite>();
+  private itemPool: Sprite[] = [];
+  private itemsUsed = 0;
+  private overlayPool: Sprite[] = [];
+  private overlayUsed = 0;
+  private unsub: () => void;
+
+  preview: PreviewSpec = { hover: null, ghosts: [], demolish: [], selected: 0, showPorts: false };
+  overlayMode: OverlayMode = 'none';
+
+  time = 0;
+  beltAnim = 0;
+  private shadowTimer = 0;
+  private shadowDirty = true;
+  private visibleChanged = true;
+  daylight = 1;
+
+  // perf stats (real measurements)
+  fps = 60;
+  frameMs = 0;
+  renderedItems = 0;
+  visibleChunks = 0;
+
+  constructor(
+    readonly app: Application,
+    readonly atlas: AtlasBuilder,
+    readonly world: World,
+    readonly sim: Simulation,
+  ) {
+    this.camera = new Camera(world.size);
+    this.camera.centerOnTile(world.terrain.spawnX, world.terrain.spawnY, true);
+    this.worldRoot.addChild(this.ground, this.beltLayer, this.itemLayer, this.shadows, this.objects, this.particleLayer, this.fog);
+    this.cameraRoot.addChild(this.worldRoot, this.lights, this.overlay);
+    app.stage.addChild(this.cameraRoot);
+    this.terrain = new TerrainLayer(world, atlas, this.ground, this.objects, this.fog);
+    this.particles = new Particles(this.particleLayer, atlas.tex('puff'), atlas.tex('spark'));
+    for (const e of world.tf.keys()) this.addEntity(e, false);
+    this.unsub = world.on((ev) => this.onEvent(ev));
+  }
+
+  destroy(): void {
+    this.unsub();
+    this.app.stage.removeChild(this.cameraRoot);
+    this.cameraRoot.destroy({ children: true });
+  }
+
+  private addEntity(e: Entity, animate: boolean): void {
+    const t = this.world.tf.get(e)!;
+    if (t.kind === 'belt') {
+      const s = new Sprite(this.atlas.tex('belt_straight_0_0'));
+      const [ax, ay] = this.atlas.anchor('belt_straight_0_0');
+      s.anchor.set(ax, ay);
+      s.position.set(isoX(t.x, t.y), isoY(t.x, t.y) - elev(this.world.heightAt(t.x, t.y)));
+      this.beltLayer.addChild(s);
+      this.belts.set(e, s);
+      if (animate) {
+        const [cx, cy] = footprintCenter(this.world, e);
+        this.particles.dust(cx, cy, 2);
+      }
+      return;
+    }
+    this.views.set(e, new BuildingView(e, this.world, this.atlas, this.objects, this.lights, this.time, animate));
+    if (animate) {
+      const [cx, cy] = footprintCenter(this.world, e);
+      this.particles.dust(cx, cy, 6 + t.w * t.h);
+    }
+  }
+
+  private removeEntity(e: Entity): void {
+    const b = this.belts.get(e);
+    if (b) {
+      b.destroy();
+      this.belts.delete(e);
+    }
+    const v = this.views.get(e);
+    if (v) {
+      v.destroy();
+      this.views.delete(e);
+    }
+  }
+
+  private onEvent(ev: WorldEvent): void {
+    switch (ev.type) {
+      case 'built':
+        this.addEntity(ev.e, true);
+        this.shadowDirty = true;
+        break;
+      case 'removed': {
+        this.removeEntity(ev.e);
+        const cx = ev.x + ev.w / 2, cy = ev.y + ev.h / 2;
+        this.particles.dust(isoX(cx, cy), isoY(cx, cy) - elev(this.world.heightAt(ev.x, ev.y)), 4 + ev.w * ev.h, 0x8d8d8d);
+        this.shadowDirty = true;
+        break;
+      }
+      case 'changed':
+        if (this.views.has(ev.e) || this.belts.has(ev.e)) {
+          const isBelt = this.belts.has(ev.e);
+          const t = this.world.tf.get(ev.e);
+          if (!isBelt || !t) {
+            this.removeEntity(ev.e);
+            if (t) this.addEntity(ev.e, false);
+          }
+        }
+        break;
+      case 'trees':
+        for (const i of ev.tiles) this.terrain.removeTree(i);
+        this.shadowDirty = true;
+        break;
+      case 'terrain':
+        this.terrain.markGroundRect(ev.x0, ev.y0, ev.x1, ev.y1);
+        this.shadowDirty = true;
+        break;
+      case 'explored':
+        this.terrain.markFogRect(ev.x0, ev.y0, ev.x1, ev.y1);
+        break;
+      case 'resource': {
+        const x = ev.tile % this.world.size, y = Math.floor(ev.tile / this.world.size);
+        this.terrain.markGround(x, y);
+        break;
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ picking
+  /** tile under a screen point, honouring terrain height */
+  pickTile(sx: number, sy: number): { x: number; y: number } | null {
+    const [wx, wy] = this.camera.screenToWorld(sx, sy);
+    const t = this.world.terrain;
+    for (let lvl = 4; lvl >= 0; lvl--) {
+      const [fx, fy] = screenToTile(wx, wy, lvl);
+      const x = Math.floor(fx), y = Math.floor(fy);
+      if (this.world.inBounds(x, y) && t.height[y * t.size + x] === lvl) return { x, y };
+    }
+    const [fx, fy] = screenToTile(wx, wy, 1);
+    const x = Math.floor(fx), y = Math.floor(fy);
+    return this.world.inBounds(x, y) ? { x, y } : null;
+  }
+
+  /** building under a screen point, including the tall parts of sprites */
+  pickEntity(sx: number, sy: number): Entity {
+    const [wx, wy] = this.camera.screenToWorld(sx, sy);
+    for (let dz = 0; dz <= 3; dz += 0.25) {
+      for (let lvl = 4; lvl >= 1; lvl--) {
+        const [fx, fy] = screenToTile(wx, wy + dz * Z_PX, lvl);
+        const x = Math.floor(fx), y = Math.floor(fy);
+        if (!this.world.inBounds(x, y) || this.world.heightAt(x, y) !== lvl) continue;
+        const e = this.world.entityAt(x, y);
+        if (!e) continue;
+        const kind = this.world.tf.get(e)!.kind;
+        const maxZ = kind === 'belt' ? 0.2 : ART[kind]?.maxZ ?? 1;
+        if (dz <= maxZ) return e;
+      }
+    }
+    return 0;
+  }
+
+  // ------------------------------------------------------------------ frame
+  frame(dtMs: number): void {
+    const t0 = performance.now();
+    const dt = Math.min(dtMs, 100) / 1000;
+    this.time += dt;
+    const simDt = dt * this.sim.speed;
+    this.beltAnim += simDt;
+    const cam = this.camera;
+    cam.vw = this.app.screen.width;
+    cam.vh = this.app.screen.height;
+    cam.update(dt);
+    this.cameraRoot.scale.set(cam.zoom);
+    this.cameraRoot.position.set(cam.vw / 2 - cam.x * cam.zoom, cam.vh / 2 - cam.y * cam.zoom);
+
+    const view = cam.bounds(80);
+    if (this.terrain.update(view, this.time)) this.visibleChanged = true;
+    this.visibleChunks = this.terrain.visibleList.length;
+
+    // ---- day / night
+    const tod = this.world.timeOfDay;
+    const daylight = smoothstep(0.2, 0.3, tod) * (1 - smoothstep(0.7, 0.8, tod));
+    this.daylight = daylight;
+    const night = 1 - daylight;
+    const golden = 1 - Math.abs(daylight * 2 - 1);
+    const day: [number, number, number] = [255, 255, 255], gold: [number, number, number] = [255, 214, 178], dark: [number, number, number] = [74, 88, 138];
+    const lerp3 = (a: number[], b: number[], k: number) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+    const col = daylight > 0.5 ? lerp3(gold, day, (daylight - 0.5) * 2) : lerp3(dark, gold, daylight * 2);
+    void golden;
+    this.worldRoot.tint = (col[0] << 16) | (col[1] << 8) | col[2];
+
+    // ---- buildings
+    const ctx: FrameCtx = { world: this.world, time: this.time, dt, simDt, night, particles: this.particles, lights: this.lights };
+    for (const v of this.views.values()) {
+      const t = this.world.tf.get(v.e);
+      if (!t) continue;
+      v.setVisible(this.terrain.isTileVisible(t.x, t.y) || this.terrain.isTileVisible(t.x + t.w - 1, t.y + t.h - 1));
+      v.update(ctx);
+    }
+
+    // ---- belts + items
+    const frame = Math.floor(this.beltAnim * (1.875 / 0.5) * BELT_FRAMES) % BELT_FRAMES;
+    this.itemsUsed = 0;
+    for (const [e, s] of this.belts) {
+      const b = this.world.belts.get(e);
+      const t = this.world.tf.get(e);
+      if (!b || !t) continue;
+      const vis = this.terrain.isTileVisible(t.x, t.y);
+      s.visible = vis;
+      if (!vis) continue;
+      s.texture = this.atlas.tex(`belt_${b.shape}_${b.dir}_${frame}`);
+      if (b.items.length) {
+        const ox = s.x, oy = s.y;
+        for (let i = 0; i < b.items.length; i++) {
+          const [px, py] = beltItemPos(b.shape, b.dir, b.pos[i]);
+          const sp = this.itemSprite(b.items[i]);
+          sp.position.set(ox + isoX(px, py), oy + isoY(px, py) - 0.14 * Z_PX);
+        }
+      }
+    }
+    for (let i = this.itemsUsed; i < this.itemPool.length; i++) this.itemPool[i].visible = false;
+    this.renderedItems = this.itemsUsed;
+
+    // ---- shadows (redrawn only when the sun moves noticeably or the scene changes)
+    this.shadowTimer -= dt;
+    if (this.shadowDirty || this.visibleChanged || this.shadowTimer <= 0) {
+      this.drawShadows(tod, daylight);
+      this.shadowTimer = 0.5;
+      this.shadowDirty = false;
+      this.visibleChanged = false;
+    }
+
+    this.lights.alpha = 1;
+    this.particles.update(dt);
+    this.drawOverlay();
+    this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
+    if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
+  }
+
+  private itemSprite(item: string): Sprite {
+    let s = this.itemPool[this.itemsUsed];
+    if (!s) {
+      s = new Sprite(Texture.EMPTY);
+      s.anchor.set(0.5, 0.65);
+      this.itemLayer.addChild(s);
+      this.itemPool.push(s);
+    }
+    this.itemsUsed++;
+    s.visible = true;
+    s.texture = this.atlas.tex(`item_${item}`);
+    return s;
+  }
+
+  private drawShadows(tod: number, daylight: number): void {
+    const g = this.shadows;
+    g.clear();
+    if (daylight < 0.02) return;
+    const u = Math.max(0, Math.min(1, (tod - 0.25) / 0.5));
+    const len = 0.45 + 1.3 * (1 - Math.sin(Math.PI * u));
+    const vx = (0.15 + 0.85 * u) * len, vy = (1 - 0.85 * u) * len;
+    const alpha = 0.26 * daylight;
+    const hull = (pts: [number, number][]) => {
+      pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const cross = (o: number[], a: number[], b: number[]) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      const lo: [number, number][] = [], hi: [number, number][] = [];
+      for (const p of pts) {
+        while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop();
+        lo.push(p);
+      }
+      for (let i = pts.length - 1; i >= 0; i--) {
+        const p = pts[i];
+        while (hi.length >= 2 && cross(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop();
+        hi.push(p);
+      }
+      return lo.slice(0, -1).concat(hi.slice(0, -1));
+    };
+    for (const [e, t] of this.world.tf.entries()) {
+      if (t.kind === 'belt') continue;
+      const v = this.views.get(e);
+      if (!v || !v.visible) continue;
+      const H = ART[t.kind].shadowH;
+      const inset = t.kind === 'inserter' ? 0.3 : 0.12;
+      const x0 = t.x + inset, y0 = t.y + inset, x1 = t.x + t.w - inset, y1 = t.y + t.h - inset;
+      const lift = elev(this.world.heightAt(t.x, t.y));
+      const corners: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      const pts: [number, number][] = [];
+      for (const [x, y] of corners) {
+        pts.push([isoX(x, y), isoY(x, y) - lift]);
+        pts.push([isoX(x + vx * H * 0.8, y + vy * H * 0.8), isoY(x + vx * H * 0.8, y + vy * H * 0.8) - lift]);
+      }
+      g.poly(hull(pts).flat()).fill({ color: 0x0a0c10, alpha });
+    }
+    // trees in visible chunks
+    const size = this.world.size;
+    for (const c of this.terrain.visibleList) {
+      for (const i of c.trees.keys()) {
+        const x = (i % size) + 0.5 + vx * 0.7, y = Math.floor(i / size) + 0.5 + vy * 0.7;
+        const lift = elev(this.world.terrain.height[i]);
+        g.ellipse(isoX(x, y), isoY(x, y) - lift, 15 + len * 5, 7 + len * 2).fill({ color: 0x0a0c10, alpha: alpha * 0.8 });
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ overlay
+  private ov(name: string, x: number, y: number, tint = 0xffffff, alpha = 1): Sprite {
+    let s = this.overlayPool[this.overlayUsed];
+    if (!s) {
+      s = new Sprite(Texture.EMPTY);
+      this.overlay.addChild(s);
+      this.overlayPool.push(s);
+    }
+    this.overlayUsed++;
+    s.texture = this.atlas.tex(name);
+    const [ax, ay] = this.atlas.anchor(name);
+    s.anchor.set(ax, ay);
+    s.position.set(x, y);
+    s.tint = tint;
+    s.alpha = alpha;
+    s.visible = true;
+    return s;
+  }
+
+  private tileOv(name: string, x: number, y: number, tint: number, alpha: number): void {
+    this.ov(name, isoX(x, y), isoY(x, y) - elev(this.world.heightAt(x, y)), tint, alpha);
+  }
+
+  private portMarkers(kind: string, x: number, y: number, rot: Dir, alpha: number): void {
+    for (const which of ['inputs', 'outputs'] as const) {
+      for (const p of worldPorts(kind, x, y, rot, which)) {
+        const [tx, ty] = portTarget(p);
+        const d = which === 'inputs' ? (((p.dir + 2) & 3) as Dir) : p.dir;
+        this.tileOv(`arrow_${which === 'inputs' ? 'in' : 'out'}_${d}`, tx, ty, 0xffffff, alpha);
+      }
+    }
+  }
+
+  private drawOverlay(): void {
+    this.overlayUsed = 0;
+    const pv = this.preview;
+    const w = this.world;
+    // logistics / status overlays
+    if (this.overlayMode === 'logistics') {
+      for (const [e, b] of w.belts.entries()) {
+        const t = w.tf.get(e)!;
+        if (!this.terrain.isTileVisible(t.x, t.y)) continue;
+        // red = backed up, amber = busy, teal = flowing, dark = idle
+        const util = b.moved / 7.5;
+        const tint = b.blocked > 30 ? 0xe5484d : util > 0.75 ? 0xf2c14e : b.moved > 0 ? 0x2ec4b6 : 0x3b4048;
+        this.tileOv('tile_fill', t.x, t.y, tint, 0.45);
+      }
+    } else if (this.overlayMode === 'status') {
+      for (const [e, t] of w.tf.entries()) {
+        if (t.kind === 'belt') continue;
+        const st = w.crafters.get(e)?.status ?? w.drills.get(e)?.status ?? w.inserters.get(e)?.status;
+        if (!st) continue;
+        const tint = st === 'working' ? 0x46d17d : st === 'blocked' || st === 'no_fuel' || st === 'depleted' || st === 'no_target' ? 0xe5484d : 0xf2c14e;
+        for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_fill', t.x + dx, t.y + dy, tint, 0.4);
+      }
+    }
+    if (pv.hover) this.tileOv('tile_line', pv.hover.x, pv.hover.y, 0xffffff, 0.45);
+    for (const e of pv.demolish) {
+      const t = w.tf.get(e);
+      if (!t) continue;
+      for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_fill', t.x + dx, t.y + dy, 0xe5484d, 0.45);
+    }
+    if (pv.selected) {
+      const t = w.tf.get(pv.selected);
+      if (t) {
+        for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_line', t.x + dx, t.y + dy, 0xff8a3d, 0.9);
+        this.portMarkers(t.kind, t.x, t.y, t.rot, 0.95);
+        if (t.kind === 'inserter') {
+          this.tileOv('tile_fill', t.x - DX[t.rot], t.y - DY[t.rot], 0xff8a3d, 0.3);
+          this.tileOv('tile_fill', t.x + DX[t.rot], t.y + DY[t.rot], 0x2ec4b6, 0.3);
+        }
+      }
+    }
+    for (const gh of pv.ghosts) {
+      const def = BUILDING[gh.kind];
+      const { w: fw, h: fh } = footprint(def, gh.rot);
+      const tint = gh.ok ? 0x7dffb0 : 0xff6b6b;
+      for (let dy = 0; dy < fh; dy++) for (let dx = 0; dx < fw; dx++) if (w.inBounds(gh.x + dx, gh.y + dy)) this.tileOv('tile_fill', gh.x + dx, gh.y + dy, tint, 0.22);
+      const ox = isoX(gh.x, gh.y), oy = isoY(gh.x, gh.y) - elev(w.heightAt(gh.x, gh.y));
+      if (gh.kind === 'belt') {
+        this.ov(`belt_straight_${gh.rot}_0`, ox, oy, tint, 0.75);
+        this.tileOv(`arrow_dir_${gh.rot}`, gh.x, gh.y, 0xffffff, 0.8);
+      } else {
+        this.ov(`b_${gh.kind}_${gh.rot}`, ox, oy, tint, 0.62);
+        if (ART[gh.kind].hasFront) this.ov(`b_${gh.kind}_${gh.rot}_front`, ox, oy, tint, 0.62);
+        if (gh.kind === 'inserter') {
+          this.tileOv('tile_fill', gh.x - DX[gh.rot], gh.y - DY[gh.rot], 0xff8a3d, 0.3);
+          this.tileOv('tile_fill', gh.x + DX[gh.rot], gh.y + DY[gh.rot], 0x2ec4b6, 0.3);
+        }
+      }
+      if (pv.showPorts) this.portMarkers(gh.kind, gh.x, gh.y, gh.rot, 0.9);
+    }
+    for (let i = this.overlayUsed; i < this.overlayPool.length; i++) this.overlayPool[i].visible = false;
+  }
+}

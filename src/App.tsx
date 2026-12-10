@@ -1,0 +1,64 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Game } from './game/game';
+import { createWorld, loadWorld } from './game/newGame';
+import { readSave } from './persistence/saves';
+import type { GameMode } from './sim/world';
+import { Menu } from './ui/components/Menu';
+import { GameView } from './ui/components/GameView';
+import { applyUiScale } from './ui/settings';
+
+type Screen = { s: 'menu' } | { s: 'loading'; text: string } | { s: 'game'; game: Game } | { s: 'error'; text: string };
+
+export function App() {
+  const [screen, setScreen] = useState<Screen>({ s: 'menu' });
+
+  useEffect(() => applyUiScale(), []);
+
+  const start = useCallback(async (seed: number, mode: GameMode) => {
+    setScreen({ s: 'loading', text: `Surveying terrain · seed ${seed}` });
+    try {
+      const world = await createWorld(seed, mode);
+      setScreen({ s: 'game', game: new Game(world, `${mode === 'sandbox' ? 'Sandbox' : 'Career'} ${seed}`) });
+    } catch (e) {
+      setScreen({ s: 'error', text: String(e) });
+    }
+  }, []);
+
+  const load = useCallback(async (name: string) => {
+    setScreen({ s: 'loading', text: `Loading “${name}”` });
+    try {
+      const save = await readSave(name);
+      if (!save) throw new Error('Save not found');
+      const world = await loadWorld(save);
+      setScreen({ s: 'game', game: new Game(world, name) });
+    } catch (e) {
+      setScreen({ s: 'error', text: String(e) });
+    }
+  }, []);
+
+  const exit = useCallback(() => {
+    setScreen((cur) => {
+      if (cur.s === 'game') cur.game.destroy();
+      return { s: 'menu' };
+    });
+  }, []);
+
+  if (screen.s === 'menu') return <Menu onStart={start} onLoad={load} />;
+  if (screen.s === 'loading')
+    return (
+      <div className="splash">
+        <div className="logo big">FORGE</div>
+        <div className="loader" />
+        <div className="muted">{screen.text}</div>
+      </div>
+    );
+  if (screen.s === 'error')
+    return (
+      <div className="splash">
+        <div className="logo big">FORGE</div>
+        <div className="error">{screen.text}</div>
+        <button className="btn" onClick={() => setScreen({ s: 'menu' })}>Back</button>
+      </div>
+    );
+  return <GameView key={screen.game.saveName + screen.game.world.seed} game={screen.game} onExit={exit} />;
+}

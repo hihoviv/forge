@@ -108,15 +108,13 @@ export class Stats {
     return (this.sumLast(s[kind], n) * 60) / n;
   }
 
+  /** credits earned over the last 60 recorded seconds (not extrapolated) */
   revenuePerMin(): number {
-    if (!this.filled) return 0;
-    const n = Math.min(60, this.filled);
-    return (this.sumLast(this.revenueHist, n) * 60) / n;
+    return this.sumLast(this.revenueHist, 60);
   }
+  /** construction spending over the last 60 recorded seconds (not extrapolated) */
   expensePerMin(): number {
-    if (!this.filled) return 0;
-    const n = Math.min(60, this.filled);
-    return (this.sumLast(this.expenseHist, n) * 60) / n;
+    return this.sumLast(this.expenseHist, 60);
   }
 
   /** Bucketed per-minute series, oldest → newest. */
@@ -126,6 +124,17 @@ export class Stats {
   }
   revenueHistory(buckets = 30, bucketSec = 10): number[] {
     return this.bucket(this.revenueHist, buckets, bucketSec);
+  }
+
+  /** credits balance sampled at the end of each bucket, oldest → newest */
+  creditsHistory(buckets = 30, bucketSec = 10): number[] {
+    const out: number[] = [];
+    for (let b = buckets - 1; b >= 0; b--) {
+      const age = b * bucketSec + 1;
+      if (age > this.filled) continue;
+      out.push(this.creditsHist[(this.head - age + HISTORY_SECONDS * 2) % HISTORY_SECONDS]);
+    }
+    return out;
   }
 
   private bucket(arr: Float32Array | Float64Array | null, buckets: number, bucketSec: number): number[] {

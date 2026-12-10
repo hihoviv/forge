@@ -37,7 +37,7 @@ export function generateTerrain(seed: number, size = 256): TerrainData {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const i = y * size + x;
-      let e = nE.fbm(x / 72, y / 72, 5) * 0.9 + nE.fbm(x / 22 + 300, y / 22 - 70, 2) * 0.12;
+      let e = nE.fbm(x / 84, y / 84, 5) * 0.92 + nE.fbm(x / 26 + 300, y / 26 - 70, 2) * 0.05;
       const ridge = nRidge.ridge(x / 64 + 50, y / 64 - 20, 4);
       e += Math.max(0, ridge - 0.7) * 2.2;
       elev[i] = e;
@@ -52,6 +52,23 @@ export function generateTerrain(seed: number, size = 256): TerrainData {
       else if (e < 0.42) height[i] = 3;
       else height[i] = H_MOUNTAIN;
     }
+  }
+
+  // smooth land terraces: remove one-tile bumps and pits so plateaus read clearly
+  for (let pass = 0; pass < 2; pass++) {
+    const src = height.slice();
+    for (let y = 1; y < size - 1; y++)
+      for (let x = 1; x < size - 1; x++) {
+        const i = y * size + x;
+        const h0 = src[i];
+        if (h0 < 1 || h0 > 3) continue;
+        const cnt = [0, 0, 0, 0, 0];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (dx || dy) cnt[src[i + dy * size + dx]]++;
+        if (cnt[h0] >= 3) continue;
+        let best = h0;
+        for (let l = 1; l <= 3; l++) if (cnt[l] > cnt[best]) best = l;
+        height[i] = best;
+      }
   }
 
   // distance-to-water (manhattan BFS, capped) for beaches

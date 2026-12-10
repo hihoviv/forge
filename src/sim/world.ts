@@ -6,7 +6,7 @@ import { RECIPE } from '../data/recipes';
 import { RESOURCE_BY_INDEX } from '../data/resources';
 import type { BeltC, CrafterC, DrillC, InserterC, SellerC, StorageC, Transform } from './components';
 import { newUtil } from './components';
-import { DAY_TICKS, EXPLORE_RADIUS, H_MOUNTAIN, H_WATER, STARTING_CREDITS, TICK_RATE, TREE_CLEAR_COST } from './constants';
+import { DAY_TICKS, EXPLORE_RADIUS, H_MOUNTAIN, H_WATER, LEVEL_COST, STARTING_CREDITS, TICK_RATE, TREE_CLEAR_COST } from './constants';
 import { footprint, worldPorts } from './geometry';
 import { Stats } from './stats';
 import type { TerrainData } from './worldgen';
@@ -20,6 +20,7 @@ export type WorldEvent =
   | { type: 'trees'; tiles: number[] }
   | { type: 'explored'; x0: number; y0: number; x1: number; y1: number }
   | { type: 'resource'; tile: number }
+  | { type: 'terrain'; x0: number; y0: number; x1: number; y1: number }
   | { type: 'notify'; level: 'info' | 'warn' | 'good'; text: string; x?: number; y?: number }
   | { type: 'milestone'; id: string };
 
@@ -28,6 +29,9 @@ export interface PlacementCheck {
   reason: string;
   cost: number;
   trees: number;
+  /** terrain preparation: target level and number of tiles that must be raised/lowered */
+  level: number;
+  leveled: number;
   /** tiles of the footprint with their individual validity (for the preview overlay) */
   tiles: { x: number; y: number; ok: boolean }[];
 }
@@ -148,8 +152,8 @@ export class World {
     const tiles: PlacementCheck['tiles'] = [];
     let reason = '';
     let trees = 0;
-    let level = -1;
     let ore = 0;
+    const levelCount = [0, 0, 0, 0, 0];
     for (let dy = 0; dy < h; dy++)
       for (let dx = 0; dx < w; dx++) {
         const tx = x + dx, ty = y + dy;
@@ -164,21 +168,29 @@ export class World {
           else if (ht === H_WATER) { ok = false; reason ||= 'Cannot build on water'; }
           else if (ht === H_MOUNTAIN) { ok = false; reason ||= 'Mountain terrain is too steep'; }
           else if (this.grid[i] !== NO_ENTITY && this.grid[i] !== ignore) { ok = false; reason ||= 'Tile is occupied'; }
-          if (ok && level >= 0 && ht !== level) { ok = false; reason ||= 'Footprint spans uneven ground'; }
-          if (ht >= 1 && ht <= 3 && level < 0) level = ht;
+          if (ht >= 1 && ht <= 3) levelCount[ht]++;
           if (this.terrain.tree[i]) trees++;
           const r = this.terrain.resource[i];
           if (r && RESOURCE_BY_INDEX[r]?.item && this.terrain.amount[i] > 0) ore++;
         }
         tiles.push({ x: tx, y: ty, ok });
       }
+    // terrain preparation: level uneven ground to the most common height (ties → higher)
+    let level = 0;
+    for (let l = 1; l <= 3; l++) if (levelCount[l] >= levelCount[level] && levelCount[l] > 0) level = l;
+    const leveled = levelCount.reduce((a, n, l) => (l >= 1 && l <= 3 && l !== level ? a + n : a), 0);
+    if (leveled > 0 && ignore !== NO_ENTITY) {
+      // rotating in place never re-levels terrain
+      reason ||= 'Footprint spans uneven ground';
+      for (const t of tiles) if (this.inBounds(t.x, t.y) && this.terrain.height[this.idx(t.x, t.y)] !== level) t.ok = false;
+    }
     if (!reason && def.drill && ore === 0) {
       reason = 'No mineable deposit under the drill';
       for (const t of tiles) t.ok = false;
     }
-    const cost = def.cost + trees * TREE_CLEAR_COST;
+    const cost = def.cost + trees * TREE_CLEAR_COST + leveled * LEVEL_COST;
     if (!reason && !this.canAfford(cost)) reason = `Insufficient credits (need ¢${cost.toLocaleString()})`;
-    return { ok: reason === '', reason, cost, trees, tiles };
+    return { ok: reason === '', reason, cost, trees, level, leveled, tiles };
   }
 
   /** Build without validation or payment (used by placement after checks, and by save loading). */
@@ -245,6 +257,10 @@ export class World {
         }
       }
     if (removed.length) this.emit({ type: 'trees', tiles: removed });
+    if (chk.leveled > 0) {
+      for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) this.terrain.height[this.idx(x + dx, y + dy)] = chk.level;
+      this.emit({ type: 'terrain', x0: x - 1, y0: y - 1, x1: x + w, y1: y + h });
+    }
     this.spend(chk.cost);
     const e = this.spawnBuilding(kind, x, y, rot);
     this.builtTotal[kind] = (this.builtTotal[kind] ?? 0) + 1;

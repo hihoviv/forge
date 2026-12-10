@@ -1,0 +1,280 @@
+import { Application } from 'pixi.js';
+import { DX, DY, type Dir, type Entity } from '../core/types';
+import { BUILDING } from '../data/buildings';
+import { MILESTONES } from '../data/milestones';
+import { writeSave } from '../persistence/saves';
+import { History } from '../sim/commands';
+import { SPEEDS } from '../sim/constants';
+import { footprint } from '../sim/geometry';
+import { serializeWorld } from '../sim/serialize';
+import { Simulation } from '../sim/simulation';
+import type { World } from '../sim/world';
+import { buildAtlas, GameRenderer, type Ghost, type OverlayMode } from '../render/renderer';
+import { Input } from '../input/input';
+
+export type Tool = { type: 'select' } | { type: 'build'; kind: string } | { type: 'demolish' };
+
+export interface Note {
+  id: number;
+  level: 'info' | 'warn' | 'good';
+  text: string;
+  t: number;
+  x?: number;
+  y?: number;
+  read: boolean;
+}
+
+export interface PlacementInfo {
+  cost: number;
+  ok: boolean;
+  reason: string;
+  count: number;
+  trees: number;
+  leveled: number;
+}
+
+/**
+ * Owns one running game: world + fixed-step simulation + renderer + input + UI state.
+ * React reads from it and re-renders when `version` changes (≈5 Hz, or on discrete changes).
+ */
+export class Game {
+  readonly sim: Simulation;
+  readonly history: History;
+  app!: Application;
+  renderer!: GameRenderer;
+  input!: Input;
+  tool: Tool = { type: 'select' };
+  rot: Dir = 0;
+  selected: Entity = 0;
+  hover: { x: number; y: number } | null = null;
+  placement: PlacementInfo | null = null;
+  notes: Note[] = [];
+  private noteId = 1;
+  version = 0;
+  private listeners = new Set<() => void>();
+  private uiTimer = 0;
+  showPerf = false;
+  saveName: string;
+  lastSaved = 0;
+  private unsub: () => void;
+  private destroyed = false;
+
+  constructor(readonly world: World, saveName: string) {
+    this.sim = new Simulation(world);
+    this.history = new History(world);
+    this.saveName = saveName;
+    this.unsub = world.on((ev) => {
+      if (ev.type === 'notify') this.notify(ev.level, ev.text, ev.x, ev.y);
+      if (ev.type === 'removed' && ev.e === this.selected) this.selected = 0;
+      if (ev.type === 'milestone') this.bump();
+    });
+  }
+
+  async mount(host: HTMLElement): Promise<void> {
+    const app = new Application();
+    await app.init({
+      resizeTo: host,
+      antialias: true,
+      background: '#0b0e12',
+      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      autoDensity: true,
+      powerPreference: 'high-performance',
+    });
+    if (this.destroyed) {
+      app.destroy(true);
+      return;
+    }
+    this.app = app;
+    host.appendChild(app.canvas);
+    this.renderer = new GameRenderer(app, buildAtlas(), this.world, this.sim);
+    this.input = new Input(this, app.canvas as HTMLCanvasElement);
+    app.ticker.add((tk) => this.frame(tk.deltaMS));
+    // debugging / automated browser testing hook (development builds only)
+    if (import.meta.env.DEV) (window as unknown as { __forge: Game }).__forge = this;
+    this.bump();
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.unsub();
+    this.input?.destroy();
+    this.renderer?.destroy();
+    this.app?.destroy(true, { children: true });
+  }
+
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  getVersion = (): number => this.version;
+  bump(): void {
+    this.version++;
+    for (const l of this.listeners) l();
+  }
+
+  private frame(dtMs: number): void {
+    this.input.tick(dtMs / 1000);
+    this.sim.update(dtMs);
+    this.updatePreview();
+    this.renderer.frame(dtMs);
+    this.uiTimer += dtMs;
+    if (this.uiTimer > 200) {
+      this.uiTimer = 0;
+      this.bump();
+    }
+  }
+
+  // ------------------------------------------------------------------ notifications
+  notify(level: Note['level'], text: string, x?: number, y?: number): void {
+    // collapse identical recent messages
+    const recent = this.notes.find((n) => n.text === text && performance.now() - n.t < 4000);
+    if (recent) {
+      recent.t = performance.now();
+      return;
+    }
+    this.notes.unshift({ id: this.noteId++, level, text, t: performance.now(), x, y, read: false });
+    if (this.notes.length > 60) this.notes.pop();
+    this.bump();
+  }
+
+  // ------------------------------------------------------------------ tools
+  setTool(tool: Tool): void {
+    this.tool = tool;
+    this.input?.cancelDrag();
+    if (tool.type !== 'select') this.selected = 0;
+    this.bump();
+  }
+  selectBuild(kind: string): void {
+    if (this.tool.type === 'build' && this.tool.kind === kind) this.setTool({ type: 'select' });
+    else this.setTool({ type: 'build', kind });
+  }
+  rotate(dir: 1 | -1 = 1): void {
+    if (this.tool.type === 'select' && this.selected) {
+      const t = this.world.tf.get(this.selected);
+      if (t && !this.history.rotate(this.selected, ((t.rot + (dir === 1 ? 1 : 3)) & 3) as Dir)) this.notify('warn', 'Not enough room to rotate here');
+    } else this.rot = ((this.rot + (dir === 1 ? 1 : 3)) & 3) as Dir;
+    this.bump();
+  }
+  select(e: Entity): void {
+    this.selected = e;
+    this.bump();
+  }
+  demolishSelected(): void {
+    if (this.selected) this.history.demolish(this.selected);
+    this.selected = 0;
+    this.bump();
+  }
+  setSpeed(s: number): void {
+    this.sim.speed = s;
+    this.bump();
+  }
+  togglePause(): void {
+    this.sim.speed = this.sim.speed === 0 ? (this.prevSpeed || 1) : (this.prevSpeed = this.sim.speed, 0);
+    this.bump();
+  }
+  private prevSpeed = 1;
+  speedStep(d: 1 | -1): void {
+    const i = SPEEDS.indexOf(this.sim.speed as (typeof SPEEDS)[number]);
+    this.setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i + d))]);
+  }
+  setOverlay(m: OverlayMode): void {
+    this.renderer.overlayMode = this.renderer.overlayMode === m ? 'none' : m;
+    this.bump();
+  }
+  undo(): void {
+    if (!this.history.undo()) this.notify('info', 'Nothing to undo');
+    this.bump();
+  }
+  redo(): void {
+    if (!this.history.redo()) this.notify('info', 'Nothing to redo');
+    this.bump();
+  }
+  focusTile(x: number, y: number): void {
+    this.renderer.camera.centerOnTile(x, y);
+  }
+
+  async save(name = this.saveName): Promise<void> {
+    const t0 = performance.now();
+    await writeSave(serializeWorld(this.world, name));
+    this.saveName = name;
+    this.lastSaved = Date.now();
+    this.notify('good', `Saved “${name}” (${Math.round(performance.now() - t0)} ms)`);
+  }
+
+  // ------------------------------------------------------------------ placement preview
+  /** footprint origin so the cursor sits over the building's centre */
+  originFor(kind: string, x: number, y: number, rot: Dir): [number, number] {
+    const { w, h } = footprint(BUILDING[kind], rot);
+    return [x - Math.floor((w - 1) / 2), y - Math.floor((h - 1) / 2)];
+  }
+
+  /** L-shaped belt path from a to b: travel along the longer axis first. */
+  beltPath(a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number; dir: Dir }[] {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    if (dx === 0 && dy === 0) return [{ x: a.x, y: a.y, dir: this.rot }];
+    const out: { x: number; y: number; dir: Dir }[] = [];
+    const xFirst = Math.abs(dx) >= Math.abs(dy);
+    const dirX: Dir = dx >= 0 ? 0 : 2, dirY: Dir = dy >= 0 ? 1 : 3;
+    let x = a.x, y = a.y;
+    const legs: [Dir, number][] = xFirst ? [[dirX, Math.abs(dx)], [dirY, Math.abs(dy)]] : [[dirY, Math.abs(dy)], [dirX, Math.abs(dx)]];
+    for (const [d, n] of legs) {
+      for (let k = 0; k < n; k++) {
+        out.push({ x, y, dir: d });
+        x += DX[d];
+        y += DY[d];
+      }
+    }
+    const last = out.length ? out[out.length - 1].dir : this.rot;
+    out.push({ x, y, dir: last });
+    return out;
+  }
+
+  private updatePreview(): void {
+    const pv = this.renderer.preview;
+    const w = this.world;
+    pv.hover = this.hover;
+    pv.ghosts = [];
+    pv.demolish = [];
+    pv.selected = this.selected;
+    pv.showPorts = false;
+    this.placement = null;
+    const tool = this.tool;
+    if (tool.type === 'build' && this.hover) {
+      if (tool.kind === 'belt') {
+        const path = this.input.dragStart ? this.beltPath(this.input.dragStart, this.hover) : [{ ...this.hover, dir: this.rot }];
+        let cost = 0, count = 0, trees = 0, reason = '';
+        const ghosts: Ghost[] = [];
+        for (const p of path) {
+          const existing = w.belts.get(w.entityAt(p.x, p.y));
+          if (existing) {
+            ghosts.push({ kind: 'belt', x: p.x, y: p.y, rot: p.dir, ok: true });
+            continue;
+          }
+          const chk = w.checkPlacement('belt', p.x, p.y, p.dir);
+          const affordable = w.canAfford(cost + chk.cost);
+          const ok = chk.tiles.every((t) => t.ok) && affordable;
+          if (ok) {
+            cost += chk.cost;
+            count++;
+            trees += chk.trees;
+          } else reason ||= chk.reason || 'Insufficient credits';
+          ghosts.push({ kind: 'belt', x: p.x, y: p.y, rot: p.dir, ok });
+        }
+        pv.ghosts = ghosts;
+        this.placement = { cost, ok: count > 0 || ghosts.every((g) => g.ok), reason, count, trees, leveled: 0 };
+      } else {
+        const [x, y] = this.originFor(tool.kind, this.hover.x, this.hover.y, this.rot);
+        const chk = w.checkPlacement(tool.kind, x, y, this.rot);
+        pv.ghosts = [{ kind: tool.kind, x, y, rot: this.rot, ok: chk.ok }];
+        pv.showPorts = true;
+        this.placement = { cost: chk.cost, ok: chk.ok, reason: chk.reason, count: 1, trees: chk.trees, leveled: chk.leveled };
+      }
+    } else if (tool.type === 'demolish') {
+      pv.demolish = this.input.demolishTargets();
+    }
+  }
+
+  milestoneList() {
+    return MILESTONES;
+  }
+}

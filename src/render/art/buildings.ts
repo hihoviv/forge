@@ -1,0 +1,421 @@
+import type { Dir } from '../../core/types';
+import { BUILDING } from '../../data/buildings';
+import { footprint, rotatePoint } from '../../sim/geometry';
+import type { AtlasBuilder } from '../atlas';
+import { HALF_H, HALF_W, Z_PX } from '../iso';
+import { PAL, shade } from './color';
+import { IsoPainter, Scene, type FaceDeco } from './painter';
+
+/** Per-building visual metadata used by the renderer. */
+export interface BuildingArt {
+  /** max height in world units (sprite bounds + shadow casting) */
+  maxZ: number;
+  /** height used for dynamic shadows */
+  shadowH: number;
+  /** local (u,v,z) anchor points for animated parts */
+  anchors: Record<string, [number, number, number]>;
+  hasFront: boolean;
+}
+
+const PAD = 6;
+
+// ---------------------------------------------------------------- decorations
+const portDeco =
+  (kind: 'in' | 'out'): FaceDeco =>
+  (P, F) => {
+    const rim = kind === 'in' ? PAL.orange : PAL.teal;
+    P.panel(F, 0.12, 0.14, 0.88, 0.86, '#0c0f13', rim);
+    P.poly(P.quad(F, 0.12, 0.14, 0.88, 0.86), null, rim, 1.6);
+    // chevron
+    const [a, b, c] = kind === 'in' ? [F(0.38, 0.62), F(0.5, 0.38), F(0.62, 0.62)] : [F(0.38, 0.38), F(0.5, 0.62), F(0.62, 0.38)];
+    P.line(a, b, rim, 1.4);
+    P.line(b, c, rim, 1.4);
+  };
+
+const hazardBand: FaceDeco = (P, F) => P.stripes(F, 0, 0.15, 1, 0.85, PAL.yellow, '#1b1d21', 10);
+
+function collar(s: Scene, px: number, py: number, dir: Dir, kind: 'in' | 'out', z0 = 0.12): void {
+  const depth = 0.34, span = 0.62, h = 0.5;
+  let u = 0, v = 0, du = 0, dv = 0;
+  if (dir === 0) { u = px + 1 - depth + 0.04; v = py + (1 - span) / 2; du = depth; dv = span; }
+  else if (dir === 2) { u = px - 0.04; v = py + (1 - span) / 2; du = depth; dv = span; }
+  else if (dir === 1) { u = px + (1 - span) / 2; v = py + 1 - depth + 0.04; du = span; dv = depth; }
+  else { u = px + (1 - span) / 2; v = py - 0.04; du = span; dv = depth; }
+  const deco: Record<string, FaceDeco> = {};
+  deco[['front', 'right', 'back', 'left'][dir]] = portDeco(kind);
+  s.box(u, v, z0, du, dv, h, PAL.steelDark, { metal: true, deco, layer: z0 + 0.01 });
+}
+
+function slab(s: Scene, w: number, h: number, color: string, height: number, stripes = false): void {
+  const deco = stripes ? { front: hazardBand, right: hazardBand, back: hazardBand, left: hazardBand } : undefined;
+  s.box(0.04, 0.04, 0, w - 0.08, h - 0.08, height, color, { deco, layer: -1 });
+}
+
+function ports(s: Scene, kind: string): void {
+  const def = BUILDING[kind];
+  for (const p of def.inputs) collar(s, p.x, p.y, p.dir, 'in');
+  for (const p of def.outputs) collar(s, p.x, p.y, p.dir, 'out');
+}
+
+// ---------------------------------------------------------------- buildings
+
+function drill(s: Scene): void {
+  slab(s, 3, 3, PAL.concrete, 0.16, true);
+  const housingDeco: FaceDeco = (P, F) => {
+    P.panel(F, 0.08, 0.18, 0.42, 0.82, shade(PAL.steel, 0.9));
+    P.vents(F, 0.55, 0.92, 0.25, 0.75, 5);
+    P.rivets(F, 0.05, 0.95, 0.92, 9);
+  };
+  s.box(0.32, 0.32, 0.16, 2.36, 2.36, 0.78, PAL.steel, { metal: true, deco: { front: housingDeco, right: housingDeco, back: housingDeco, left: housingDeco } });
+  // orange accent rim on the housing roof
+  s.box(0.4, 0.4, 0.94, 2.2, 2.2, 0.06, PAL.orange, { layer: 0.94 });
+  // engine block + exhaust at the back
+  s.box(0.5, 0.45, 1.0, 0.6, 0.85, 0.42, PAL.steelDark, { metal: true, deco: { back: (P, F) => P.vents(F, 0.15, 0.85, 0.2, 0.8, 4), left: (P, F) => P.vents(F, 0.15, 0.85, 0.2, 0.8, 4) } });
+  s.cyl(0.78, 2.3, 1.0, 0.16, 0.9, PAL.steelDark, { metal: true, bands: [[0.85, PAL.orange]] });
+  // derrick: four posts + rings (front posts tagged so the auger can sit between them)
+  const posts: [number, number][] = [[1.06, 1.06], [1.84, 1.06], [1.06, 1.84], [1.84, 1.84]];
+  for (const [u, v] of posts) {
+    const [x, y] = s.pt(u + 0.05, v + 0.05);
+    const [cx, cy] = s.pt(1.5, 1.5);
+    const front = x + y > cx + cy + 0.1;
+    s.box(u, v, 1.0, 0.1, 0.1, 1.45, PAL.yellow, { tag: front ? 'front' : undefined, layer: 1.0, bevel: false });
+  }
+  for (const z of [1.55, 2.25]) {
+    for (const [u, v, du, dv] of [[1.06, 1.06, 0.88, 0.07], [1.06, 1.87, 0.88, 0.07], [1.06, 1.06, 0.07, 0.88], [1.87, 1.06, 0.07, 0.88]] as const) {
+      const [x, y] = s.pt(u + du / 2, v + dv / 2);
+      const [cx, cy] = s.pt(1.5, 1.5);
+      s.box(u, v, z, du, dv, 0.07, shade(PAL.yellow, 0.85), { tag: x + y > cx + cy + 0.05 ? 'front' : undefined, layer: z, bevel: false, outline: false });
+    }
+  }
+  // gearbox head
+  s.box(1.12, 1.12, 2.45, 0.76, 0.76, 0.3, PAL.steelDark, { metal: true, layer: 2.45, tag: 'front', deco: { front: (P, F) => P.panel(F, 0.2, 0.25, 0.8, 0.75, PAL.orange) } });
+  s.cyl(1.5, 1.5, 2.75, 0.18, 0.18, PAL.chrome, { metal: true, layer: 2.75, tag: 'front' });
+  ports(s, 'drill');
+}
+
+function furnace(s: Scene): void {
+  slab(s, 2, 3, '#5d5650', 0.14);
+  const brickDeco: FaceDeco = (P, F) => {
+    // refractory brick courses
+    for (let t = 0.12; t < 0.95; t += 0.14) P.line(F(0.02, t), F(0.98, t), 'rgba(0,0,0,0.22)', 0.6);
+    for (let i = 0; i < 9; i++) {
+      const row = Math.floor(i / 3);
+      P.line(F(0.12 + (i % 3) * 0.33 + (row % 2) * 0.16, 0.12 + row * 0.28), F(0.12 + (i % 3) * 0.33 + (row % 2) * 0.16, 0.26 + row * 0.28), 'rgba(0,0,0,0.18)', 0.6);
+    }
+  };
+  const mouth: FaceDeco = (P, F) => {
+    brickDeco(P, F, 0);
+    P.panel(F, 0.3, 0.12, 0.7, 0.58, '#1a0c06', PAL.steelDark);
+    P.poly(P.quad(F, 0.34, 0.16, 0.66, 0.5), P.grad(F(0.5, 0.5), F(0.5, 0.16), [[0, '#ffb347'], [0.6, '#ff6a1a'], [1, '#7a1d05']]));
+  };
+  s.box(0.22, 0.28, 0.14, 1.5, 2.44, 1.05, PAL.brick, { deco: { front: mouth, right: brickDeco, left: brickDeco, back: brickDeco } });
+  // steel banding
+  for (const z of [0.36, 0.86]) s.box(0.19, 0.25, z, 1.56, 2.5, 0.08, PAL.steelDark, { layer: z, metal: true, bevel: false });
+  // roof hood
+  s.box(0.32, 0.4, 1.19, 1.3, 2.2, 0.2, PAL.steel, { metal: true, layer: 1.19 });
+  // feed hopper at the back
+  s.box(0.08, 0.7, 0.6, 0.5, 1.6, 0.5, PAL.steelLight, { metal: true, layer: 0.6, deco: { back: (P, F) => P.stripes(F, 0, 0.6, 1, 0.9, PAL.orange, '#22262b', 8) } });
+  // chimney
+  s.cyl(0.75, 0.75, 1.39, 0.24, 1.75, PAL.steelDark, { metal: true, bands: [[0.25, shade(PAL.steelDark, 0.6)], [0.88, PAL.orange]], cap: '#111', layer: 1.39 });
+  // heat pipe
+  s.cyl(1.2, 2.15, 1.39, 0.14, 0.45, PAL.rust, { metal: true, layer: 1.39 });
+  ports(s, 'furnace');
+}
+
+function press(s: Scene): void {
+  slab(s, 2, 3, PAL.steelDark, 0.14, true);
+  s.box(0.2, 0.3, 0.14, 1.6, 2.4, 0.42, PAL.steel, { metal: true, deco: { front: (P, F) => { P.vents(F, 0.1, 0.9, 0.25, 0.75, 3); P.rivets(F, 0.05, 0.95, 0.88, 8); }, right: (P, F) => P.vents(F, 0.1, 0.9, 0.3, 0.7, 2), left: (P, F) => P.vents(F, 0.1, 0.9, 0.3, 0.7, 2) } });
+  // die (anvil) plate
+  s.box(0.55, 0.95, 0.56, 0.9, 1.1, 0.1, PAL.chrome, { metal: true, layer: 0.56 });
+  // two columns either side of the die
+  const [cx, cy] = s.pt(1, 1.5);
+  for (const v of [0.35, 2.3]) {
+    const [x, y] = s.pt(1, v + 0.17);
+    s.box(0.65, v, 0.56, 0.7, 0.35, 1.7, PAL.orange, { tag: x + y > cx + cy ? 'front' : undefined, layer: 0.56, deco: { front: (P, F) => { P.panel(F, 0.2, 0.08, 0.8, 0.5, shade(PAL.orange, 0.8)); P.rivets(F, 0.1, 0.9, 0.95, 4); } } });
+  }
+  // crown beam
+  s.box(0.55, 0.3, 2.26, 0.9, 2.4, 0.36, PAL.orange, { layer: 2.26, tag: 'front', deco: { front: (P, F) => P.stripes(F, 0, 0.2, 1, 0.8, PAL.yellow, '#1b1d21', 12) } });
+  // hydraulic cylinder on the crown
+  s.cyl(1, 1.5, 2.62, 0.3, 0.42, PAL.steelDark, { metal: true, bands: [[0.5, PAL.chrome]], layer: 2.62, tag: 'front' });
+  s.cyl(1, 1.5, 3.04, 0.12, 0.12, PAL.chrome, { metal: true, layer: 3.04, tag: 'front' });
+  // accumulator tank at the back
+  s.cyl(0.32, 0.55, 0.56, 0.14, 0.9, PAL.teal, { metal: true, layer: 0.56 });
+  ports(s, 'press');
+}
+
+function storage(s: Scene): void {
+  slab(s, 2, 2, PAL.concrete, 0.12);
+  // four legs
+  for (const [u, v] of [[0.35, 0.35], [1.55, 0.35], [0.35, 1.55], [1.55, 1.55]] as const) s.box(u, v, 0.12, 0.1, 0.1, 0.55, PAL.steelDark, { layer: 0.12, bevel: false });
+  s.cyl(1, 1, 0.5, 0.82, 2.05, '#a9b3bb', { metal: true, bands: [[0.08, '#6d7780'], [0.36, '#6d7780'], [0.64, '#6d7780'], [0.92, PAL.teal]], cap: '#c7d0d7', layer: 0.5 });
+  // conical roof
+  s.add(2.56, 4, (P) => {
+    const [x, y] = s.pt(1, 1);
+    const [bx, by] = P.p(x, y, 2.55);
+    const [, ty] = P.p(x, y, 3.0);
+    const [rx, ry] = P.er(0.84);
+    const c = P.ctx;
+    c.beginPath();
+    c.moveTo(bx - rx, by);
+    c.ellipse(bx, by, rx, ry, 0, Math.PI, 0, true);
+    c.lineTo(bx, ty);
+    c.closePath();
+    const g = c.createLinearGradient(bx - rx, 0, bx + rx, 0);
+    g.addColorStop(0, '#9aa5ae');
+    g.addColorStop(0.3, '#e3e9ee');
+    g.addColorStop(1, '#5d666e');
+    c.fillStyle = g;
+    c.fill();
+    c.strokeStyle = 'rgba(8,10,14,0.5)';
+    c.lineWidth = 0.8;
+    c.stroke();
+    // ladder
+    const [lx0, ly0] = P.p(x + 0.55, y + 0.62, 0.55);
+    const [, ly1] = P.p(x + 0.55, y + 0.62, 2.5);
+    c.strokeStyle = 'rgba(40,44,50,0.9)';
+    c.lineWidth = 0.7;
+    c.beginPath();
+    c.moveTo(lx0 - 2, ly0);
+    c.lineTo(lx0 - 2, ly1);
+    c.moveTo(lx0 + 2, ly0);
+    c.lineTo(lx0 + 2, ly1);
+    for (let yy = ly1; yy < ly0; yy += 3) {
+      c.moveTo(lx0 - 2, yy);
+      c.lineTo(lx0 + 2, yy);
+    }
+    c.stroke();
+  });
+  // inlet chutes on all sides
+  for (const [u, v, du, dv] of [[0.85, 0.06, 0.3, 0.3], [0.85, 1.64, 0.3, 0.3], [0.06, 0.85, 0.3, 0.3], [1.64, 0.85, 0.3, 0.3]] as const)
+    s.box(u, v, 0.12, du, dv, 0.32, PAL.steelDark, { layer: 0.12, metal: true, top: PAL.teal });
+}
+
+function terminal(s: Scene): void {
+  slab(s, 3, 3, '#4b4f55', 0.14, false);
+  // painted bay lines
+  s.add(0.141, 0, (P) => {
+    for (const k of [0.9, 2.1]) {
+      const [ax, ay] = s.pt(k, 0.2);
+      const [bx, by] = s.pt(k, 2.8);
+      P.line(P.p(ax, ay, 0.141), P.p(bx, by, 0.141), 'rgba(242,193,78,0.7)', 1);
+    }
+  });
+  // shipping containers
+  const cont = (u: number, v: number, z: number, color: string, du = 1.0, dv = 0.42) => {
+    const ribs: FaceDeco = (P, F) => {
+      for (let i = 1; i < 10; i++) P.line(F(i / 10, 0.05), F(i / 10, 0.95), 'rgba(0,0,0,0.25)', 0.6);
+    };
+    s.box(u, v, z, du, dv, 0.42, color, { deco: { front: ribs, back: ribs, left: ribs, right: ribs }, layer: z });
+  };
+  cont(0.25, 0.25, 0.14, '#c8553d');
+  cont(0.25, 0.7, 0.14, PAL.teal);
+  cont(0.25, 0.25, 0.56, '#2f6fa3');
+  cont(0.25, 1.15, 0.14, '#d9a441');
+  cont(1.45, 0.25, 0.14, '#7f8a96');
+  cont(1.45, 0.25, 0.56, '#c8553d');
+  // office cabin with lit windows
+  const win: FaceDeco = (P, F) => {
+    for (let i = 0; i < 3; i++) P.panel(F, 0.1 + i * 0.3, 0.45, 0.32 + i * 0.3, 0.82, '#ffd27a', '#2b2b2b');
+  };
+  s.box(1.75, 1.6, 0.14, 1.05, 1.15, 0.72, '#d9dee3', { deco: { front: win, right: win, left: win, back: win } });
+  s.box(1.7, 1.55, 0.86, 1.15, 1.25, 0.08, PAL.steelDark, { layer: 0.86 });
+  // gantry crane
+  for (const v of [0.12, 2.72]) s.box(2.55, v, 0.14, 0.16, 0.16, 1.85, PAL.yellow, { layer: 0.14, bevel: false });
+  s.box(2.5, 0.08, 1.99, 0.26, 2.84, 0.2, PAL.yellow, { layer: 1.99, deco: { front: (P, F) => P.stripes(F, 0, 0.15, 1, 0.85, PAL.yellow, '#1b1d21', 14) } });
+  s.box(2.44, 1.2, 1.7, 0.38, 0.4, 0.29, PAL.steelDark, { layer: 1.7 });
+  // radio mast
+  s.box(2.15, 2.15, 0.94, 0.08, 0.08, 1.2, PAL.steelLight, { layer: 0.94, bevel: false });
+}
+
+function inserterBase(s: Scene): void {
+  s.box(0.14, 0.14, 0, 0.72, 0.72, 0.1, PAL.steelDark, { deco: { front: (P, F) => P.stripes(F, 0, 0.1, 1, 0.9, PAL.yellow, '#15171b', 5) } });
+  s.cyl(0.5, 0.5, 0.1, 0.24, 0.16, PAL.steel, { metal: true, cap: PAL.steelLight });
+  // direction notch towards the drop side
+  s.box(0.78, 0.42, 0.1, 0.12, 0.16, 0.05, PAL.orange, { layer: 0.11, bevel: false });
+}
+
+export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
+  drill: { draw: drill, maxZ: 3.0, shadowH: 2.4, anchors: { auger: [1.5, 1.5, 0.95], lamp: [0.45, 2.55, 0.98], smoke: [0.78, 2.3, 1.95] }, hasFront: true },
+  furnace: { draw: furnace, maxZ: 3.3, shadowH: 1.6, anchors: { mouth: [1.72, 1.5, 0.45], smoke: [0.75, 0.75, 3.2], lamp: [1.62, 0.4, 1.25] }, hasFront: false },
+  press: { draw: press, maxZ: 3.3, shadowH: 2.4, anchors: { ram: [1, 1.5, 0], lamp: [1.65, 0.35, 0.6], sparks: [1, 1.5, 0.66] }, hasFront: true },
+  storage: { draw: storage, maxZ: 3.1, shadowH: 2.8, anchors: { gauge: [1, 1, 0.5], lamp: [1, 1, 3.0] }, hasFront: false },
+  terminal: { draw: terminal, maxZ: 2.3, shadowH: 1.1, anchors: { radar: [2.19, 2.19, 2.14], beacon: [2.6, 0.2, 2.2], lamp: [2.3, 1.6, 0.9] }, hasFront: false },
+  inserter: { draw: inserterBase, maxZ: 0.5, shadowH: 0.5, anchors: {}, hasFront: false },
+};
+
+/** Sprite bounds for a footprint of rotated size w×h and height maxZ. */
+export function spriteBounds(w: number, h: number, maxZ: number): { width: number; height: number; ax: number; ay: number } {
+  const width = (w + h) * HALF_W + PAD * 2;
+  const height = (w + h) * HALF_H + maxZ * Z_PX + PAD * 2;
+  return { width, height, ax: h * HALF_W + PAD, ay: maxZ * Z_PX + PAD };
+}
+
+export function registerBuildingArt(atlas: AtlasBuilder): void {
+  for (const [kind, art] of Object.entries(ART)) {
+    const def = BUILDING[kind];
+    for (let r = 0; r < 4; r++) {
+      const rot = r as Dir;
+      const { w, h } = footprint(def, rot);
+      const b = spriteBounds(w, h, art.maxZ);
+      const scene = new Scene(def.w, def.h, rot);
+      art.draw(scene);
+      atlas.add(`b_${kind}_${r}`, b.width, b.height, b.ax, b.ay, (ctx) => scene.paint(new IsoPainter(ctx), (t) => t !== 'front'));
+      if (art.hasFront) atlas.add(`b_${kind}_${r}_front`, b.width, b.height, b.ax, b.ay, (ctx) => scene.paint(new IsoPainter(ctx), (t) => t === 'front'));
+    }
+  }
+  registerParts(atlas);
+}
+
+/** Local anchor → offset in screen px from the building origin (top corner of the footprint). */
+export function anchorOffset(kind: string, rot: Dir, name: string): [number, number] {
+  const def = BUILDING[kind];
+  const [u, v, z] = ART[kind].anchors[name];
+  const [x, y] = rotatePoint(def.w, def.h, rot, u, v);
+  return [(x - y) * HALF_W, (x + y) * HALF_H - z * Z_PX];
+}
+
+// ---------------------------------------------------------------- animated parts
+export const AUGER_FRAMES = 8;
+export const RADAR_FRAMES = 12;
+export const ARM_FRAMES = 32;
+
+function registerParts(atlas: AtlasBuilder): void {
+  // drill auger: a vertical screw whose flights scroll upward
+  for (let f = 0; f < AUGER_FRAMES; f++) {
+    atlas.add(`p_auger_${f}`, 30, 52, 15, 50, (ctx) => {
+      const P = new IsoPainter(ctx, 0, 0);
+      P.cyl(0, 0, 0, 0.16, 1.45, PAL.steelLight, { metal: true, cap: PAL.chrome });
+      const [rx, ry] = P.er(0.22);
+      for (let k = 0; k < 6; k++) {
+        const t = ((k + f / AUGER_FRAMES) / 6) * 1.35 + 0.05;
+        const [, y] = P.p(0, 0, t);
+        ctx.beginPath();
+        ctx.ellipse(0, y, rx, ry, 0, -0.2, Math.PI + 0.2, false);
+        ctx.strokeStyle = PAL.yellow;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(0, y, rx, ry, 0, 0.2, Math.PI - 0.2, false);
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+        ctx.lineWidth = 0.6;
+        ctx.stroke();
+      }
+    });
+  }
+  // press ram (per rotation, the ram's footprint is not square)
+  for (let r = 0; r < 4; r++) {
+    const rot = r as Dir;
+    const s = new Scene(2, 3, rot);
+    s.box(0.7, 0.95, 0, 0.6, 1.1, 0.34, PAL.chrome, { metal: true, deco: { front: (P, F) => P.stripes(F, 0, 0.1, 1, 0.45, PAL.yellow, '#1b1d21', 6), left: (P, F) => P.stripes(F, 0, 0.1, 1, 0.45, PAL.yellow, '#1b1d21', 6), right: (P, F) => P.stripes(F, 0, 0.1, 1, 0.45, PAL.yellow, '#1b1d21', 6), back: (P, F) => P.stripes(F, 0, 0.1, 1, 0.45, PAL.yellow, '#1b1d21', 6) } });
+    s.cyl(1, 1.5, 0.34, 0.11, 1.4, PAL.chrome, { metal: true });
+    const { w, h } = rot & 1 ? { w: 3, h: 2 } : { w: 2, h: 3 };
+    const b = spriteBounds(w, h, 1.8);
+    atlas.add(`p_ram_${r}`, b.width, b.height, b.ax, b.ay, (ctx) => s.paint(new IsoPainter(ctx)));
+  }
+  // terminal radar dish
+  for (let f = 0; f < RADAR_FRAMES; f++) {
+    atlas.add(`p_radar_${f}`, 36, 30, 18, 22, (ctx) => {
+      const P = new IsoPainter(ctx, 0, 0);
+      const a = (f / RADAR_FRAMES) * Math.PI * 2;
+      const dx = Math.cos(a), dy = Math.sin(a);
+      // dish as a tilted ellipse facing direction a
+      const [cx, cy] = P.p(dx * 0.12, dy * 0.12, 0.25);
+      const sx = (dx - dy) * HALF_W, sy = (dx + dy) * HALF_H;
+      const ang = Math.atan2(sy, sx);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang + Math.PI / 2);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 4 + 3 * Math.abs(Math.sin(a)), 0, 0, Math.PI * 2);
+      const g = ctx.createLinearGradient(-9, 0, 9, 0);
+      g.addColorStop(0, '#f3f6f8');
+      g.addColorStop(1, '#7d8a96');
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(10,12,16,0.6)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      ctx.restore();
+      P.line(P.p(0, 0, 0), P.p(0, 0, 0.25), PAL.steelDark, 2);
+    });
+  }
+  // robotic arm, one frame per world heading
+  for (let f = 0; f < ARM_FRAMES; f++) {
+    atlas.add(`p_arm_${f}`, 96, 84, 48, 52, (ctx) => paintArm(new IsoPainter(ctx, 0, 0), (f / ARM_FRAMES) * Math.PI * 2));
+  }
+  // drill/press/etc status lamps
+  for (const [name, color] of [['green', PAL.green], ['yellow', PAL.yellow], ['red', PAL.red], ['off', '#3a3f46']] as const) {
+    atlas.add(`lamp_${name}`, 14, 14, 7, 7, (ctx) => {
+      const P = new IsoPainter(ctx);
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.arc(0, 0, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      P.lamp([0, 0], color, 2.2);
+    });
+  }
+}
+
+/** Arm geometry in tile units relative to the tile centre (shoulder at the origin). */
+export function armWrist(angle: number): [number, number, number] {
+  return [Math.cos(angle) * 0.78, Math.sin(angle) * 0.78, 0.42];
+}
+
+function paintArm(P: IsoPainter, angle: number): void {
+  const c = P.ctx;
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  const shoulder = P.p(0, 0, 0.3);
+  const elbow = P.p(dx * 0.32, dy * 0.32, 0.82);
+  const [wx, wy, wz] = armWrist(angle);
+  const wrist = P.p(wx, wy, wz + 0.12);
+  const seg = (a: [number, number], b: [number, number], w: number, col: string) => {
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(a[0], a[1]);
+    c.lineTo(b[0], b[1]);
+    c.strokeStyle = 'rgba(10,12,16,0.85)';
+    c.lineWidth = w + 2;
+    c.stroke();
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.35)';
+    c.lineWidth = w * 0.3;
+    c.beginPath();
+    c.moveTo(a[0] - 0.8, a[1] - 0.8);
+    c.lineTo(b[0] - 0.8, b[1] - 0.8);
+    c.stroke();
+  };
+  // turret
+  c.fillStyle = PAL.steelDark;
+  c.beginPath();
+  c.ellipse(shoulder[0], shoulder[1] + 2, 6, 3.2, 0, 0, Math.PI * 2);
+  c.fill();
+  // draw far segment first depending on whether the arm points away from the viewer
+  const away = dx + dy < 0;
+  const upper = () => seg(shoulder, elbow, 4.2, PAL.orange);
+  const fore = () => seg(elbow, wrist, 3.2, shade(PAL.orange, 0.85));
+  if (away) { fore(); upper(); } else { upper(); fore(); }
+  // joints
+  for (const [j, r] of [[shoulder, 3.2], [elbow, 2.6]] as const) {
+    c.fillStyle = PAL.steelLight;
+    c.beginPath();
+    c.arc(j[0], j[1], r, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = 'rgba(10,12,16,0.8)';
+    c.lineWidth = 0.8;
+    c.stroke();
+  }
+  // gripper
+  const px = -dy, py = dx;
+  const g1 = P.p(wx + px * 0.1, wy + py * 0.1, wz);
+  const g2 = P.p(wx - px * 0.1, wy - py * 0.1, wz);
+  c.strokeStyle = PAL.steelDark;
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.moveTo(wrist[0], wrist[1]);
+  c.lineTo(g1[0], g1[1]);
+  c.moveTo(wrist[0], wrist[1]);
+  c.lineTo(g2[0], g2[1]);
+  c.stroke();
+}

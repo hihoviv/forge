@@ -1,0 +1,276 @@
+import { Fragment } from 'react';
+import type { Game } from '../../game/game';
+import { BUILDING } from '../../data/buildings';
+import { ITEM, itemName } from '../../data/items';
+import { RECIPE, recipesFor } from '../../data/recipes';
+import { RESOURCE_BY_INDEX } from '../../data/resources';
+import { DIR_NAMES } from '../../core/types';
+import { utilisation } from '../../sim/systems/machines';
+import { inputCap, storageUsedSlots } from '../../sim/transfer';
+import { TICK_RATE } from '../../sim/constants';
+import { explain } from '../explain';
+import { itemIconUrl } from '../icons';
+import { fmtCredits, fmtNum, fmtTime } from '../format';
+import { Sparkline } from './Sparkline';
+
+function ItemSlot({ item, count, cap, dim }: { item: string; count: number; cap?: number; dim?: boolean }) {
+  return (
+    <div className={'slot ' + (dim ? 'dim' : '')} title={`${itemName(item)}: ${count}${cap ? ` / ${cap}` : ''}`}>
+      <img src={itemIconUrl(item)} alt="" />
+      <span className="cnt mono">{count}</span>
+    </div>
+  );
+}
+
+export function Inspector({ game }: { game: Game }) {
+  const w = game.world;
+  const e = game.selected;
+  const t = w.tf.get(e);
+  if (!t) return null;
+  const def = BUILDING[t.kind];
+  const ex = explain(w, e);
+  const c = w.crafters.get(e);
+  const d = w.drills.get(e);
+  const s = w.storages.get(e);
+  const b = w.belts.get(e);
+  const ins = w.inserters.get(e);
+  const sel = w.sellers.get(e);
+  const recipe = c?.recipe ? RECIPE[c.recipe] : null;
+  const util = c ? utilisation(c.util) : d ? utilisation(d.util) : null;
+  const utilHist = c?.util.hist ?? d?.util.hist;
+
+  return (
+    <div className="inspector panel">
+      <div className="panel-head">
+        <div>
+          <div className="title">{def.name}</div>
+          <div className="muted small">
+            #{e} · ({t.x}, {t.y}) · facing {DIR_NAMES[t.rot]}
+          </div>
+        </div>
+        <button className="x" onClick={() => game.select(0)} title="Close (Esc)">✕</button>
+      </div>
+      {ex.label && (
+        <div className={'status ' + ex.tone}>
+          <span className="dot" />
+          <div>
+            <b>{ex.label}</b>
+            {ex.detail && <p>{ex.detail}</p>}
+          </div>
+        </div>
+      )}
+
+      {c && (
+        <>
+          <div className="section">
+            <div className="label">Recipe</div>
+            <select
+              className="input"
+              value={c.recipe ?? ''}
+              onChange={(ev) => game.history.setRecipe(e, ev.target.value || null)}
+            >
+              <option value="">{c.auto ? 'Automatic (from input)' : '— choose —'}</option>
+              {recipesFor(def.crafter!.categories).map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} · {r.inputs.map((x) => `${x.amount} ${itemName(x.item)}`).join(' + ')} → {r.outputs.map((x) => `${x.amount} ${itemName(x.item)}`).join(' + ')} ({r.time}s)
+                </option>
+              ))}
+            </select>
+            {recipe && (
+              <div className="recipe-line">
+                {recipe.inputs.map((x) => (
+                  <span key={x.item} className="chip">
+                    <img src={itemIconUrl(x.item)} alt="" />
+                    {x.amount}
+                  </span>
+                ))}
+                <span className="arrow">→</span>
+                {recipe.outputs.map((x) => (
+                  <span key={x.item} className="chip">
+                    <img src={itemIconUrl(x.item)} alt="" />
+                    {x.amount}
+                  </span>
+                ))}
+                <span className="muted small mono">
+                  {recipe.time}s · {(60 / recipe.time) * recipe.outputs[0].amount}/min
+                </span>
+              </div>
+            )}
+          </div>
+          <div className="section">
+            <div className="label">
+              Progress <span className="mono muted">{recipe && c.working ? `${Math.round((c.progress / recipe.time) * 100)}%` : '—'}</span>
+            </div>
+            <div className="bar">
+              <div style={{ width: `${recipe && c.working ? (c.progress / recipe.time) * 100 : 0}%` }} />
+            </div>
+          </div>
+          <div className="section grid2">
+            <div>
+              <div className="label">Inputs</div>
+              <div className="slots">
+                {recipe?.inputs.map((x) => <ItemSlot key={x.item} item={x.item} count={c.inputs[x.item] ?? 0} cap={inputCap(x.amount)} dim={!(c.inputs[x.item] > 0)} />)}
+                {!recipe && <span className="muted small">—</span>}
+              </div>
+            </div>
+            <div>
+              <div className="label">Output</div>
+              <div className="slots">
+                {Object.entries(c.outputs).filter(([, n]) => n > 0).map(([k, n]) => <ItemSlot key={k} item={k} count={n} cap={def.crafter!.outCap} />)}
+                {!Object.values(c.outputs).some((n) => n > 0) && <span className="muted small">empty</span>}
+              </div>
+            </div>
+          </div>
+          <div className="section">
+            <div className="label">
+              Firebox <span className="muted small">{def.crafter!.powerKW} kW draw</span>
+            </div>
+            <div className="row">
+              {c.fuelItem ? <ItemSlot item={c.fuelItem} count={c.fuelCount} cap={def.crafter!.fuelSlots} /> : <ItemSlot item="coal" count={0} cap={def.crafter!.fuelSlots} dim />}
+              <div className="fuel-meta">
+                <div className="bar thin heat">
+                  <div style={{ width: `${Math.min(100, (c.energy / ITEM.coal.fuel!) * 100)}%` }} />
+                </div>
+                <span className="muted small mono">
+                  {fmtTime((c.energy + (c.fuelItem ? c.fuelCount * ITEM[c.fuelItem].fuel! : 0)) / (def.crafter!.powerKW * 1000))} of burn time while working
+                </span>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {d && (
+        <div className="section">
+          <DrillInfo game={game} />
+        </div>
+      )}
+
+      {util !== null && (
+        <div className="section">
+          <div className="label">
+            Utilisation (last {utilHist!.length}s) <span className="mono accent">{Math.round(util * 100)}%</span>
+          </div>
+          <Sparkline values={utilHist!.map((v) => v * 100)} max={100} height={34} color="var(--teal)" />
+          <div className="muted small mono">{c ? `${fmtNum(c.crafted)} crafts completed` : `${fmtNum(d!.mined)} ore mined`}</div>
+        </div>
+      )}
+
+      {s && (
+        <div className="section">
+          <div className="label">
+            Contents <span className="mono muted">{storageUsedSlots(s)} / {def.storage!.slots} slots</span>
+          </div>
+          <div className="slots wrap">
+            {Object.entries(s.items).filter(([, n]) => n > 0).map(([k, n]) => <ItemSlot key={k} item={k} count={n} />)}
+            {!Object.values(s.items).some((n) => n > 0) && <span className="muted small">empty</span>}
+          </div>
+        </div>
+      )}
+
+      {sel && (
+        <div className="section">
+          <div className="label">
+            Shipped <span className="mono accent">{fmtCredits(sel.revenue)}</span>
+          </div>
+          <table className="tbl">
+            <tbody>
+              {Object.entries(sel.sold)
+                .sort((a, b) => b[1] * (ITEM[b[0]]?.price ?? 0) - a[1] * (ITEM[a[0]]?.price ?? 0))
+                .slice(0, 8)
+                .map(([k, n]) => (
+                  <tr key={k}>
+                    <td>
+                      <img className="ico16" src={itemIconUrl(k)} alt="" /> {itemName(k)}
+                    </td>
+                    <td className="mono r">{fmtNum(n)}</td>
+                    <td className="mono r muted">@{fmtCredits(ITEM[k].price)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+          {!Object.keys(sel.sold).length && <div className="muted small">Nothing shipped yet. Run a belt into any side.</div>}
+        </div>
+      )}
+
+      {b && (
+        <div className="section">
+          <div className="label">Belt</div>
+          <div className="kv">
+            <span>Throughput</span>
+            <span className="mono">{b.moved} / 7.5 items/s</span>
+            <span>On tile</span>
+            <span className="mono">{b.items.length} items</span>
+            <span>Shape</span>
+            <span className="mono">{b.shape}</span>
+          </div>
+          <div className="slots">
+            {b.items.map((it, i) => <ItemSlot key={i} item={it} count={1} />)}
+          </div>
+        </div>
+      )}
+
+      {ins && (
+        <div className="section">
+          <div className="kv">
+            <span>Holding</span>
+            <span>{ins.held ? itemName(ins.held) : '—'}</span>
+            <span>Items moved</span>
+            <span className="mono">{fmtNum(ins.moved)}</span>
+            <span>Cycle</span>
+            <span className="mono">{(def.inserter!.swingTime * 2).toFixed(1)} s</span>
+          </div>
+        </div>
+      )}
+
+      <div className="actions">
+        <button className="btn" onClick={() => game.rotate(1)} title="Rotate (R)">⟳ Rotate</button>
+        <button className="btn" onClick={() => game.focusTile(t.x + t.w / 2, t.y + t.h / 2)}>◎ Focus</button>
+        <button className="btn danger" onClick={() => game.demolishSelected()} title="Demolish (Del) — refunds the build cost; contents are lost">
+          ⛏ Demolish {w.mode === 'career' ? `(+${fmtCredits(def.cost)})` : ''}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function DrillInfo({ game }: { game: Game }) {
+  const w = game.world;
+  const e = game.selected;
+  const t = w.tf.get(e)!;
+  const d = w.drills.get(e)!;
+  const byRes: Record<string, number> = {};
+  let total = 0;
+  for (let dy = 0; dy < t.h; dy++)
+    for (let dx = 0; dx < t.w; dx++) {
+      const i = w.idx(t.x + dx, t.y + dy);
+      const r = RESOURCE_BY_INDEX[w.terrain.resource[i]];
+      if (r?.item && w.terrain.amount[i] > 0) {
+        byRes[r.name] = (byRes[r.name] ?? 0) + w.terrain.amount[i];
+        total += w.terrain.amount[i];
+      }
+    }
+  const rate = 1 / BUILDING.drill.drill!.miningTime;
+  return (
+    <>
+      <div className="label">Deposit beneath</div>
+      <div className="kv">
+        {Object.entries(byRes).map(([k, n]) => (
+          <Fragment key={k}>
+            <span>{k}</span>
+            <span className="mono">{fmtNum(n)}</span>
+          </Fragment>
+        ))}
+        <span>Rate</span>
+        <span className="mono">{(rate * 60).toFixed(0)} ore/min</span>
+        <span>Exhausted in</span>
+        <span className="mono">{fmtTime(total / rate)}</span>
+        <span>Output buffer</span>
+        <span className="mono">
+          {d.out.length} / {BUILDING.drill.drill!.outCap}
+        </span>
+      </div>
+      <div className="muted small">Progress {Math.round((d.progress / BUILDING.drill.drill!.miningTime) * 100)}% · {TICK_RATE} ticks/s simulation</div>
+    </>
+  );
+}

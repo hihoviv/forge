@@ -1,0 +1,252 @@
+import { useState } from 'react';
+import type { Game } from '../../game/game';
+import { ITEM, itemName } from '../../data/items';
+import { BUILDING } from '../../data/buildings';
+import { utilisation } from '../../sim/systems/machines';
+import { fmtCredits, fmtNum, fmtRate } from '../format';
+import { itemIconUrl } from '../icons';
+import { explain } from '../explain';
+import { Sparkline } from './Sparkline';
+
+type Tab = 'production' | 'finance' | 'machines';
+
+export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>('production');
+  const [focus, setFocus] = useState<string | null>(null);
+  const st = game.world.stats;
+  return (
+    <div className="stats panel">
+      <div className="panel-head">
+        <div className="title">Industrial Analytics</div>
+        <div className="seg small">
+          {(['production', 'finance', 'machines'] as Tab[]).map((t) => (
+            <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
+              {t[0].toUpperCase() + t.slice(1)}
+            </button>
+          ))}
+        </div>
+        <button className="x" onClick={onClose}>✕</button>
+      </div>
+      {st.filled < 5 && <div className="muted small pad">Collecting data… statistics are measured from the running simulation each second.</div>}
+      {tab === 'production' && <Production game={game} focus={focus} setFocus={setFocus} />}
+      {tab === 'finance' && <Finance game={game} />}
+      {tab === 'machines' && <Machines game={game} />}
+    </div>
+  );
+}
+
+function Production({ game, focus, setFocus }: { game: Game; focus: string | null; setFocus: (s: string | null) => void }) {
+  const st = game.world.stats;
+  const rows = st
+    .items()
+    .map((id) => ({ id, prod: st.rate(id, 'prod'), cons: st.rate(id, 'cons'), total: st.producedTotal[id] ?? 0 }))
+    .filter((r) => r.total > 0 || r.cons > 0)
+    .sort((a, b) => b.prod - a.prod || b.total - a.total);
+  const f = focus && rows.find((r) => r.id === focus) ? focus : rows[0]?.id;
+  return (
+    <div className="pad">
+      {f && (
+        <div className="chart-card">
+          <div className="row between">
+            <span>
+              <img className="ico16" src={itemIconUrl(f)} alt="" /> <b>{itemName(f)}</b> · last 5 minutes (per min)
+            </span>
+            <span className="legend">
+              <i style={{ background: 'var(--teal)' }} /> produced <i style={{ background: 'var(--orange)' }} /> consumed
+            </span>
+          </div>
+          <DualChart a={st.history(f, 'prod')} b={st.history(f, 'cons')} />
+        </div>
+      )}
+      <table className="tbl hover">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th className="r">Made/min</th>
+            <th className="r">Used/min</th>
+            <th className="r">Net</th>
+            <th>5 min</th>
+            <th className="r">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className={r.id === f ? 'sel' : ''} onClick={() => setFocus(r.id)}>
+              <td>
+                <img className="ico16" src={itemIconUrl(r.id)} alt="" /> {itemName(r.id)}
+              </td>
+              <td className="mono r pos">{fmtRate(r.prod)}</td>
+              <td className="mono r neg">{fmtRate(r.cons)}</td>
+              <td className={'mono r ' + (r.prod - r.cons >= 0 ? 'pos' : 'neg')}>{fmtRate(r.prod - r.cons)}</td>
+              <td style={{ width: 90 }}>
+                <Sparkline values={st.history(r.id, 'prod')} height={18} color="var(--teal)" />
+              </td>
+              <td className="mono r muted">{fmtNum(r.total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!rows.length && <div className="muted small">Nothing produced yet. Place a drill on a deposit to begin.</div>}
+    </div>
+  );
+}
+
+function DualChart({ a, b }: { a: number[]; b: number[] }) {
+  const max = Math.max(1, ...a, ...b);
+  return (
+    <div className="dual">
+      <div className="axis mono muted small">{fmtRate(max)}</div>
+      <div className="layers">
+        <Sparkline values={a} max={max} height={70} color="var(--teal)" />
+        <div className="abs">
+          <Sparkline values={b} max={max} height={70} color="var(--orange)" fill={false} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Finance({ game }: { game: Game }) {
+  const w = game.world;
+  const st = w.stats;
+  const sold = Object.entries(st.soldTotal)
+    .map(([k, n]) => ({ k, n, v: n * (ITEM[k]?.price ?? 0) }))
+    .sort((a, b) => b.v - a.v);
+  const credits = st.creditsHistory();
+  return (
+    <div className="pad">
+      <div className="kpis">
+        <div className="kpi">
+          <span className="k">Revenue / min</span>
+          <span className="v mono pos">{fmtCredits(st.revenuePerMin())}</span>
+        </div>
+        <div className="kpi">
+          <span className="k">Construction / min</span>
+          <span className="v mono neg">{fmtCredits(st.expensePerMin())}</span>
+        </div>
+        <div className="kpi">
+          <span className="k">Lifetime revenue</span>
+          <span className="v mono">{fmtCredits(st.revenueTotal)}</span>
+        </div>
+        <div className="kpi">
+          <span className="k">Lifetime construction</span>
+          <span className="v mono">{fmtCredits(st.expenseTotal)}</span>
+        </div>
+      </div>
+      <div className="chart-card">
+        <div className="row between">
+          <b>Revenue per minute · 5 min</b>
+        </div>
+        <Sparkline values={st.revenueHistory()} height={60} color="var(--teal)" />
+      </div>
+      {w.mode === 'career' && credits.length > 1 && (
+        <div className="chart-card">
+          <div className="row between">
+            <b>Credit balance · 5 min</b>
+            <span className="mono muted small">{fmtCredits(Math.min(...credits))} – {fmtCredits(Math.max(...credits))}</span>
+          </div>
+          <Sparkline values={credits.map((c) => c - Math.min(...credits))} height={60} color="var(--orange)" />
+        </div>
+      )}
+      <div className="label">Sales by product</div>
+      <table className="tbl">
+        <tbody>
+          {sold.map((r) => (
+            <tr key={r.k}>
+              <td>
+                <img className="ico16" src={itemIconUrl(r.k)} alt="" /> {itemName(r.k)}
+              </td>
+              <td className="mono r">{fmtNum(r.n)}</td>
+              <td className="mono r muted">@{fmtCredits(ITEM[r.k].price)}</td>
+              <td className="mono r accent">{fmtCredits(r.v)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!sold.length && <div className="muted small">No shipments yet.</div>}
+      <div className="muted small">Phase 1 prices are fixed base prices; dynamic markets arrive with the economy update.</div>
+    </div>
+  );
+}
+
+function Machines({ game }: { game: Game }) {
+  const w = game.world;
+  const kinds: Record<string, { n: number; util: number; status: Record<string, number> }> = {};
+  const issues: { e: number; text: string; tone: string }[] = [];
+  for (const [e, t] of w.tf.entries()) {
+    if (t.kind === 'belt') continue;
+    const k = (kinds[t.kind] ??= { n: 0, util: 0, status: {} });
+    k.n++;
+    const c = w.crafters.get(e), d = w.drills.get(e);
+    const u = c ? utilisation(c.util) : d ? utilisation(d.util) : 0;
+    k.util += u;
+    const status = c?.status ?? d?.status ?? w.inserters.get(e)?.status;
+    if (status) k.status[status] = (k.status[status] ?? 0) + 1;
+    if (status && status !== 'working' && (c || d)) {
+      const ex = explain(w, e);
+      issues.push({ e, text: `${BUILDING[t.kind].name} @${t.x},${t.y}: ${ex.label}`, tone: ex.tone });
+    }
+  }
+  let beltN = 0, backed = 0, flow = 0;
+  for (const b of w.belts.values()) {
+    beltN++;
+    flow += b.moved;
+    if (b.blocked > 30) backed++;
+  }
+  return (
+    <div className="pad">
+      <table className="tbl">
+        <thead>
+          <tr>
+            <th>Building</th>
+            <th className="r">Count</th>
+            <th className="r">Avg util.</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(kinds).map(([k, v]) => (
+            <tr key={k}>
+              <td>{BUILDING[k].name}</td>
+              <td className="mono r">{v.n}</td>
+              <td className="mono r">{BUILDING[k].crafter || BUILDING[k].drill ? `${Math.round((v.util / v.n) * 100)}%` : '—'}</td>
+              <td className="small">
+                {Object.entries(v.status).map(([s, n]) => (
+                  <span key={s} className={'pill ' + s}>
+                    {s.replace('_', ' ')} {n}
+                  </span>
+                ))}
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td>Conveyor Belt</td>
+            <td className="mono r">{beltN}</td>
+            <td className="mono r">{beltN ? `${((flow / beltN / 7.5) * 100).toFixed(0)}%` : '—'}</td>
+            <td className="small">{backed > 0 && <span className="pill blocked">backed up {backed}</span>}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="label">Bottlenecks & issues ({issues.length})</div>
+      <div className="issues">
+        {issues.slice(0, 40).map((i) => (
+          <button
+            key={i.e}
+            className={'issue ' + i.tone}
+            onClick={() => {
+              const t = w.tf.get(i.e);
+              if (t) {
+                game.select(i.e);
+                game.focusTile(t.x + t.w / 2, t.y + t.h / 2);
+              }
+            }}
+          >
+            {i.text}
+          </button>
+        ))}
+        {!issues.length && <div className="muted small">All production machines are running.</div>}
+      </div>
+      <div className="muted small">Blocked machines point to a downstream bottleneck; starved machines point upstream.</div>
+    </div>
+  );
+}

@@ -1,0 +1,71 @@
+import type { Game } from '../../game/game';
+import { BUILDINGS } from '../../data/buildings';
+import { DIR_NAMES } from '../../core/types';
+import { buildingIconUrl } from '../icons';
+import { fmtCredits } from '../format';
+
+const CATS: [string, string][] = [
+  ['logistics', 'Logistics'],
+  ['extraction', 'Extraction'],
+  ['production', 'Production'],
+  ['storage', 'Storage & Trade'],
+];
+
+export function Toolbar({ game }: { game: Game }) {
+  const tool = game.tool;
+  return (
+    <div className="toolbar">
+      <div className="tools">
+        <button className={'tool ' + (tool.type === 'select' ? 'on' : '')} onClick={() => game.setTool({ type: 'select' })} title="Select / inspect (Esc)">
+          <span className="ico">⌖</span>
+          <span>Select</span>
+        </button>
+        <button className={'tool danger ' + (tool.type === 'demolish' ? 'on' : '')} onClick={() => game.setTool(tool.type === 'demolish' ? { type: 'select' } : { type: 'demolish' })} title="Demolish — click or drag a rectangle (X). Full refund.">
+          <span className="ico">⛏</span>
+          <span>Demolish</span>
+        </button>
+        <button className="tool" onClick={() => game.rotate(1)} title="Rotate (R / Shift+R)">
+          <span className="ico" style={{ transform: `rotate(${game.rot * 90}deg)` }}>➜</span>
+          <span>{tool.type === 'build' ? DIR_NAMES[game.rot] : 'Rotate'}</span>
+        </button>
+        <button className="tool" onClick={() => game.undo()} disabled={!game.history.canUndo} title="Undo (Ctrl/⌘+Z)">
+          <span className="ico">↶</span>
+          <span>Undo</span>
+        </button>
+        <button className="tool" onClick={() => game.redo()} disabled={!game.history.canRedo} title="Redo (Ctrl/⌘+Shift+Z)">
+          <span className="ico">↷</span>
+          <span>Redo</span>
+        </button>
+      </div>
+      <div className="catalog">
+        {CATS.map(([cat, label]) => (
+          <div key={cat} className="cat">
+            <div className="cat-label">{label}</div>
+            <div className="cat-items">
+              {BUILDINGS.filter((b) => b.category === cat).map((b) => {
+                const on = tool.type === 'build' && tool.kind === b.id;
+                const afford = game.world.canAfford(b.cost);
+                return (
+                  <button key={b.id} className={'bcard ' + (on ? 'on ' : '') + (afford ? '' : 'poor')} onClick={() => game.selectBuild(b.id)}>
+                    <img src={buildingIconUrl(b.id)} alt="" draggable={false} />
+                    <span className="hk">{b.hotkey}</span>
+                    <span className="nm">{b.name}</span>
+                    <span className="cost mono">{fmtCredits(b.cost)}</span>
+                    <div className="tip">
+                      <b>{b.name}</b>
+                      <span className="mono accent">{fmtCredits(b.cost)}</span>
+                      <p>{b.description}</p>
+                      <span className="muted small">
+                        {b.w}×{b.h} tiles · hotkey {b.hotkey}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

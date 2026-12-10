@@ -6,6 +6,8 @@ export const BELT_SPACING = 0.25;
 export const DAY_TICKS = TICK_RATE * 60 * 8;
 export const EXPLORE_RADIUS = 12;
 export const TREE_CLEAR_COST = 15;
+/** terrain preparation: cost per tile raised or lowered to level a footprint */
+export const LEVEL_COST = 25;
 export const STARTING_CREDITS = 15000;
 export const MAP_SIZE = 256;
 export const CHUNK = 16;

@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import type { Game } from '../../game/game';
+import { SPEEDS, DAY_TICKS } from '../../sim/constants';
+import { fmtCredits } from '../format';
+import { getUiScale, setUiScale, UI_SCALES } from '../settings';
+import type { Panel } from './GameView';
+
+export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Panel; toggle: (p: Panel) => void; onExit: () => void }) {
+  const w = game.world;
+  const st = w.stats;
+  const rev = st.revenuePerMin();
+  const exp = st.expensePerMin();
+  const net = rev - exp;
+  const tod = w.timeOfDay;
+  const day = Math.floor(w.tick / DAY_TICKS) + 1;
+  const hours = Math.floor(tod * 24), mins = Math.floor((tod * 24 * 60) % 60);
+  const isNight = tod < 0.22 || tod > 0.78;
+  const unread = game.notes.filter((n) => !n.read).length;
+  const [saving, setSaving] = useState(false);
+  const [scale, setScale] = useState(getUiScale());
+  const overlay = game.renderer.overlayMode;
+  return (
+    <div className="topbar">
+      <div className="brand">
+        <span className="logo">FORGE</span>
+        <span className="mode-chip">{w.mode}</span>
+      </div>
+      <div className="stat-block" title="Available credits">
+        <span className="k">Credits</span>
+        <span className="v mono accent">{fmtCredits(w.credits)}</span>
+      </div>
+      <div className="stat-block" title="Shipment revenue minus construction spending over the last minute">
+        <span className="k">Net / min</span>
+        <span className={'v mono ' + (net >= 0 ? 'pos' : 'neg')}>{net >= 0 ? '+' : ''}{fmtCredits(net)}</span>
+      </div>
+      <div className="stat-block" title="Shipment revenue over the last minute">
+        <span className="k">Revenue / min</span>
+        <span className="v mono">{fmtCredits(rev)}</span>
+      </div>
+      <div className="spacer" />
+      <div className="clock" title={`Day ${day}`}>
+        <span className={'sun ' + (isNight ? 'moon' : '')} />
+        <span className="mono">Day {day} · {String(hours).padStart(2, '0')}:{String(mins).padStart(2, '0')}</span>
+      </div>
+      <div className="speed">
+        {SPEEDS.map((s) => (
+          <button key={s} className={game.sim.speed === s ? 'on' : ''} onClick={() => game.setSpeed(s)} title={s === 0 ? 'Pause (Space)' : `${s}× speed (, and . to step)`}>
+            {s === 0 ? '❚❚' : `${s}×`}
+          </button>
+        ))}
+        {game.sim.lagging && <span className="lag" title="The simulation cannot keep up with this speed; it is running slower than requested">LAG</span>}
+      </div>
+      <div className="spacer" />
+      <div className="tool-group">
+        <button className={overlay === 'logistics' ? 'on' : ''} onClick={() => game.setOverlay('logistics')} title="Logistics overlay (L): belt flow & congestion">⇄ Flow</button>
+        <button className={overlay === 'status' ? 'on' : ''} onClick={() => game.setOverlay('status')} title="Machine status overlay (O)">◉ Status</button>
+        <button className={panel === 'stats' ? 'on' : ''} onClick={() => toggle('stats')} title="Production statistics (P)">▤ Stats</button>
+      </div>
+      <div className="tool-group">
+        <button className={panel === 'notes' ? 'on' : ''} onClick={() => toggle('notes')} title="Notification centre (N)">
+          🔔{unread > 0 && <span className="badge">{unread}</span>}
+        </button>
+        <button
+          onClick={async () => {
+            setSaving(true);
+            await game.save();
+            setSaving(false);
+          }}
+          title="Save (Ctrl/⌘+S)"
+          disabled={saving}
+        >
+          {saving ? '…' : '💾'}
+        </button>
+        <button className={panel === 'help' ? 'on' : ''} onClick={() => toggle('help')} title="Keyboard shortcuts (H)">?</button>
+        <div className="popover-host">
+          <button className={panel === 'settings' ? 'on' : ''} onClick={() => toggle('settings')} title="Settings">⚙</button>
+          {panel === 'settings' && (
+            <div className="popover">
+              <div className="label">Interface scale</div>
+              <div className="seg small">
+                {UI_SCALES.map((s) => (
+                  <button
+                    key={s}
+                    className={scale === s ? 'on' : ''}
+                    onClick={() => {
+                      setUiScale(s);
+                      setScale(s);
+                    }}
+                  >
+                    {Math.round(s * 100)}%
+                  </button>
+                ))}
+              </div>
+              <div className="label">Performance overlay</div>
+              <button className="btn wide" onClick={() => { game.showPerf = !game.showPerf; game.bump(); }}>{game.showPerf ? 'Hide' : 'Show'} (F3)</button>
+              <div className="label">Session</div>
+              <button
+                className="btn wide danger"
+                onClick={() => {
+                  if (confirm('Return to the title screen? Unsaved progress will be lost.')) onExit();
+                }}
+              >
+                Exit to title
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
