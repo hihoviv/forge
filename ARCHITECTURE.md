@@ -34,4 +34,15 @@ tests/         vitest: simulation correctness
 Tile (x, y) → screen: `isoX = (x − y)·32`, `isoY = (x + y)·16 − level·12`. Directions 0=E, 1=S, 2=W, 3=N.
 
 ## Performance
-Simulation cost ~0.01 ms/tick for the starter factory. Rendering uses a shared atlas, pooled item sprites and particles, chunk culling and LRU eviction.
+Measured (Apple Silicon, Chrome) with the 200-cell benchmark factory — 4,160 entities, 3,120 belts, ~5,400 items in motion:
+
+| | 1× speed | 10× speed |
+|---|---|---|
+| simulation per frame | 0.19 ms | 1.6 ms |
+| renderer CPU (zoomed out 0.4×) | 2.2 ms | 2.2 ms |
+| Pixi submit (zoomed out 0.4×) | 4.0 ms | 4.0 ms |
+
+Worst case ≈ 8 ms of a 16.7 ms frame. `tests/perf.test.ts` guards the simulation (< 1.5 ms/tick, currently ~0.32 ms in Node).
+In a dev build, open `http://localhost:5173/#bench` to load the benchmark factory in the real renderer.
+
+Rendering uses a shared atlas, pooled item sprites and particles, chunk culling and LRU eviction.

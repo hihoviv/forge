@@ -15,6 +15,19 @@ export function App() {
 
   useEffect(() => applyUiScale(), []);
 
+  // development-only render benchmark: http://localhost:5179/#bench loads the 200-cell test factory
+  useEffect(() => {
+    if (!import.meta.env.DEV || location.hash !== '#bench') return;
+    void (async () => {
+      const [{ flatWorld }, { buildMegaFactory, fuelPresses }] = await Promise.all([import('../tests/helpers'), import('../tests/factory')]);
+      const w = flatWorld(256, 'sandbox');
+      buildMegaFactory(w, 13, 16);
+      const game = new Game(w, 'Benchmark');
+      setInterval(() => fuelPresses(w), 5000);
+      setScreen({ s: 'game', game });
+    })();
+  }, []);
+
   const start = useCallback(async (seed: number, mode: GameMode) => {
     setScreen({ s: 'loading', text: `Surveying terrain · seed ${seed}` });
     try {
