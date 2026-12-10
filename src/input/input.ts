@@ -202,7 +202,11 @@ export class Input {
 
   private keydown(e: KeyboardEvent): void {
     const tgt = e.target as HTMLElement;
-    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT')) return;
+    if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA' || tgt.tagName === 'SELECT')) {
+      // Escape leaves the field so the next Escape and game hotkeys work again
+      if (e.key === 'Escape') tgt.blur();
+      return;
+    }
     const g = this.game;
     const k = e.key.toLowerCase();
     const mod = e.metaKey || e.ctrlKey;
