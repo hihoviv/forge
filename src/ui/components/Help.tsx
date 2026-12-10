@@ -1,7 +1,7 @@
 const KEYS: [string, string][] = [
-  ['1 – 0, J, U, K', 'Select building (see toolbar)'],
+  ['1 – 0 and letters', 'Select building: each toolbar card shows its key'],
   ['Left click', 'Place building / select'],
-  ['Left drag', 'Lay conveyor run (belt tool) · pan (select tool)'],
+  ['Left drag', 'Lay a belt or pipe run (drag onto a machine to feed it) · pan (select tool)'],
   ['Right / middle drag', 'Pan camera'],
   ['Right click', 'Cancel tool / deselect'],
   ['Mouse wheel', 'Zoom to cursor'],
@@ -19,6 +19,7 @@ const KEYS: [string, string][] = [
   ['L', 'Logistics (belt flow) overlay'],
   ['O', 'Machine status overlay'],
   ['G', 'Power grid overlay'],
+  ['▦ Heat (top bar)', 'Utilisation heatmap: what is idle, what is saturated'],
   ['P', 'Production statistics'],
   ['T', 'Research'],
   ['C', 'Contracts'],
