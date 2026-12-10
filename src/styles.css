@@ -348,3 +348,10 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .mega-need { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 0.2rem 0.4rem; }
 .mega-need .bar { grid-column: 1 / -1; }
 .mega .bar.thin > div { background: #ffd27a; }
+.planner .row.gap { gap: 0.4rem; align-items: center; margin-bottom: 0.5rem; }
+.planner select.input { max-width: 14rem; }
+.planner .rate { width: 5.5rem; }
+.planner .input.tiny { font-size: 0.68rem; padding: 0.05rem 0.2rem; margin-left: 0.35rem; max-width: 9rem; }
+.planner tr.locked { opacity: 0.55; }
+.planner-raw { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.5rem; }
+.planner-raw .chip { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; padding: 0.15rem 0.45rem; border: 1px solid var(--line); border-radius: 5px; background: #0e1115; }

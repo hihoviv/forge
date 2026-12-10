@@ -1,3 +1,4 @@
+import { Planner } from './Planner';
 import { MARKET_FLOOR, MARKET_IMPACT } from '../../sim/world';
 import { useState } from 'react';
 import type { Game } from '../../game/game';
@@ -10,7 +11,7 @@ import { explain } from '../explain';
 import { Sparkline } from './Sparkline';
 import { FlowChart } from './FlowChart';
 
-type Tab = 'production' | 'flow' | 'finance' | 'market' | 'machines';
+type Tab = 'production' | 'flow' | 'finance' | 'market' | 'machines' | 'planner';
 
 export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('production');
@@ -21,7 +22,7 @@ export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void 
       <div className="panel-head">
         <div className="title">Industrial Analytics</div>
         <div className="seg small">
-          {(['production', 'flow', 'finance', 'market', 'machines'] as Tab[]).map((t) => (
+          {(['production', 'flow', 'finance', 'market', 'machines', 'planner'] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
               {t[0].toUpperCase() + t.slice(1)}
             </button>
@@ -40,6 +41,7 @@ export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void 
       {tab === 'finance' && <Finance game={game} />}
       {tab === 'market' && <Market game={game} />}
       {tab === 'machines' && <Machines game={game} />}
+      {tab === 'planner' && <Planner game={game} />}
     </div>
   );
 }

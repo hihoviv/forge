@@ -51,6 +51,7 @@ Known Phase 1 simplifications (honest):
 - ⬜ Workers, shifts, management layer
 
 ## Phase 5 — Analytics & polish ⬜
+- ✅ Production planner (Statistics → Planner): machines, raw ores, drills, coal and power for any target rate, with per-step recipe choice
 - ✅ End game: the Grand Observatory megaproject (unlocked by Robotics) — four delivery stages with payouts, per-stage art, progress in the inspector and objectives, victory screen
 - ✅ Market events (career): timed booms on items you make and gluts on items you flood the market with; top-bar countdown chip; saved; deterministic per seed
 - ✅ Rising income figures over terminals
