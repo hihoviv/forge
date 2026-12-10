@@ -298,6 +298,13 @@ export class BuildingView {
         this.base.texture = this.atlas.tex(`b_pipe_m${mask}_0`);
       }
       status = 'off';
+    } else if (this.kind === 'observatory') {
+      const st = Math.min(4, w.mega.stage);
+      if (st !== this.pipeMask) {
+        this.pipeMask = st;
+        this.base.texture = this.atlas.tex(st ? `b_observatory_s${st}_${this.rot}` : `b_observatory_${this.rot}`);
+      }
+      status = st >= 4 ? 'working' : 'idle';
     } else if (this.kind === 'pump' || this.kind === 'pumpjack') {
       const fl = w.fluids.get(e)!;
       status = fl.status === 'idle' ? 'waiting' : fl.status;

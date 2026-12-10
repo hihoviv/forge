@@ -41,6 +41,8 @@ export interface BuildingDef {
   tunnel?: { maxGap: number };
   /** consumes research samples for the active project */
   lab?: true;
+  /** the Grand Observatory construction site (accepts the current stage's goods) */
+  mega?: true;
   /**
    * joins the fluid network of every adjacent fluid building (pipes, pumps, tanks, refineries).
    * cap = units this building adds to its network's capacity; rate = units/s a pump or pumpjack produces.
@@ -329,6 +331,20 @@ export const BUILDINGS: BuildingDef[] = [
     outputs: [],
     acceptsAnySide: true,
     lab: true,
+  },
+  {
+    id: 'observatory',
+    name: 'Grand Observatory',
+    category: 'storage',
+    w: 5,
+    h: 5,
+    cost: 25000,
+    hotkey: '',
+    description: 'The crowning project: build it in four stages by delivering goods (belts on any side, or arms). Each stage pays out; finishing it wins the game.',
+    inputs: [],
+    outputs: [],
+    acceptsAnySide: true,
+    mega: true,
   },
   {
     id: 'storage',

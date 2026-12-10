@@ -85,6 +85,8 @@ export class Game {
   tutorial: TutorialState | null = null;
   /** last copied blueprint (paste tool) */
   blueprint: Blueprint | null = null;
+  /** the player dismissed the observatory victory dialog */
+  megaAck = false;
   /** the player dismissed the scenario result dialog */
   scenarioAck = false;
   private audioTimer = 0;
@@ -108,6 +110,7 @@ export class Game {
       if (ev.type === 'research' && ev.done) this.audio.play('research');
       if (ev.type === 'removed' && ev.e === this.selected) this.selected = 0;
       if (ev.type === 'milestone') this.bump();
+      if (ev.type === 'mega') this.audio.play(ev.done ? 'milestone' : 'research');
     });
     this.savedTick = this.world.tick;
     window.addEventListener('beforeunload', this.beforeUnload);
@@ -398,7 +401,7 @@ export class Game {
   }
   private serialize(name: string) {
     const s = serializeWorld(this.world, name);
-    if (this.tutorial) s.ui = { tutorialStep: this.tutorial.step };
+    s.ui = { tutorialStep: this.tutorial?.step, megaAck: this.megaAck || undefined };
     return s;
   }
   exportFile(): void {

@@ -51,6 +51,7 @@ export function App() {
       // keep saving into the player's own slot when they continue from an autosave
       const game = new Game(world, name.endsWith(AUTOSAVE_SUFFIX) ? name.slice(0, -AUTOSAVE_SUFFIX.length) : name);
       if (save.ui?.tutorialStep !== undefined) game.wantTutorial = save.ui.tutorialStep;
+      game.megaAck = !!save.ui?.megaAck;
       setScreen({ s: 'game', game });
     } catch (e) {
       setScreen({ s: 'error', text: String(e) });

@@ -9,6 +9,7 @@ const SPECIAL: Record<string, { name: string; color: string }> = {
   '@fuel': { name: 'Machine fuel', color: '#e5484d' },
   '@power': { name: 'Power plants', color: '#f2c14e' },
   '@research': { name: 'Research', color: '#b48cff' },
+  '@project': { name: 'Observatory', color: '#ffd27a' },
   '@other': { name: 'Other', color: '#6b7280' },
 };
 

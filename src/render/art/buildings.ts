@@ -413,6 +413,48 @@ function inserterBase(s: Scene): void {
   s.box(0.78, 0.42, 0.1, 0.12, 0.16, 0.05, PAL.orange, { layer: 0.11, bevel: false });
 }
 
+
+/** Grand Observatory at a given number of completed stages (0 = marked-out site, 4 = finished). */
+function observatory(s: Scene, stage: number): void {
+  slab(s, 5, 5, PAL.concreteDark, 0.12, stage === 0);
+  if (stage === 0) {
+    // survey stakes and a site office
+    for (const [u, v] of [[0.6, 0.6], [4.4, 0.6], [0.6, 4.4], [4.4, 4.4]]) s.box(u - 0.06, v - 0.06, 0.12, 0.12, 0.12, 0.5, PAL.orange, { layer: 0.12, bevel: false });
+    s.box(0.4, 3.3, 0.12, 1.2, 1.2, 0.55, '#c9cfd6', { metal: true, top: '#dfe4ea', layer: 0.12 });
+    s.cyl(2.5, 2.5, 0.12, 1.6, 0.05, '#6b6f75', { layer: 0.12 });
+    return;
+  }
+  // stage 1: plinth and steel ring
+  s.cyl(2.5, 2.5, 0.12, 2.05, 0.38, PAL.concrete, { cap: '#a9aaa6', layer: 0.12 });
+  s.cyl(2.5, 2.5, 0.5, 1.75, 0.08, PAL.steelDark, { metal: true, layer: 0.5 });
+  if (stage === 1) {
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      s.box(2.5 + Math.cos(a) * 1.6 - 0.06, 2.5 + Math.sin(a) * 1.6 - 0.06, 0.58, 0.12, 0.12, 0.9, PAL.yellow, { layer: 0.58, bevel: false });
+    }
+    return;
+  }
+  // stage 2: drum walls
+  s.cyl(2.5, 2.5, 0.58, 1.65, 1.15, '#e6e8ea', { metal: true, cap: '#cfd3d8', bands: [[0.15, '#b9bfc6'], [0.85, '#b9bfc6']], layer: 0.58 });
+  if (stage === 2) {
+    s.box(3.6, 0.5, 0.12, 0.9, 0.9, 2.2, PAL.yellow, { layer: 0.12, bevel: false });
+    return;
+  }
+  // stage 3: dome (stacked rings) with the observation slit
+  const rings: [number, number][] = [[1.6, 0.3], [1.45, 0.28], [1.2, 0.26], [0.85, 0.22], [0.45, 0.16]];
+  let z = 1.73;
+  for (const [r, h] of rings) {
+    s.cyl(2.5, 2.5, z, r, h, '#f2f3f5', { metal: true, cap: '#ffffff', layer: z });
+    z += h;
+  }
+  s.box(2.38, 1.05, 1.9, 0.24, 1.3, 1.05, '#1b2430', { layer: 2.0, bevel: false });
+  if (stage === 3) return;
+  // finished: telescope tube through the slit, beacon and a dish
+  s.box(2.3, 1.0, 2.55, 0.4, 0.8, 0.4, '#2d3540', { metal: true, top: PAL.orange, layer: 3.0 });
+  s.cyl(4.3, 4.3, 0.12, 0.35, 0.9, PAL.steel, { metal: true, cap: PAL.steelLight, layer: 0.12 });
+  s.cyl(4.3, 4.3, 1.02, 0.55, 0.08, '#dfe4ea', { metal: true, cap: '#ffffff', layer: 1.02 });
+}
+
 export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
   drill: { draw: drill, maxZ: 3.0, shadowH: 2.4, anchors: { auger: [1.5, 1.5, 0.95], lamp: [0.45, 2.55, 0.98], smoke: [0.78, 2.3, 1.95] }, hasFront: true },
   furnace: { draw: furnace, maxZ: 3.3, shadowH: 1.6, anchors: { mouth: [1.72, 1.5, 0.45], smoke: [0.75, 0.75, 3.2], lamp: [1.62, 0.4, 1.25] }, hasFront: false },
@@ -433,6 +475,8 @@ export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
   tank: { draw: tank, maxZ: 1.3, shadowH: 1.2, anchors: { gauge: [1, 1, 1.24] }, hasFront: false },
   refinery: { draw: refinery, maxZ: 2.5, shadowH: 2.0, anchors: { lamp: [2.4, 2.1, 0.7], smoke: [2.5, 0.5, 2.45], window: [0.9, 2.1, 0.5] }, hasFront: false },
   sensor: { draw: sensor, maxZ: 1.05, shadowH: 0.7, anchors: { lamp: [0.62, 0.32, 0.98], item: [0.52, 0.5, 0.62] }, hasFront: false },
+  observatory: { draw: (s) => observatory(s, 0), maxZ: 3.4, shadowH: 2.6, anchors: { lamp: [4.3, 4.3, 1.2] }, hasFront: false },
+  ...Object.fromEntries([1, 2, 3, 4].map((k) => [`observatory_s${k}`, { draw: (s: Scene) => observatory(s, k), maxZ: 3.4, shadowH: 2.6, anchors: { lamp: [4.3, 4.3, 1.2] }, hasFront: false, defKind: 'observatory' }])),
   pole: { draw: pole, maxZ: 2.6, shadowH: 2.4, anchors: { wire: [0.5, 0.5, 2.3] }, hasFront: false },
 };
 

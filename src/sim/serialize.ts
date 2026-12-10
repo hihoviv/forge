@@ -1,3 +1,4 @@
+import type { MegaState } from '../data/megaproject';
 import type { EventState } from './events';
 import { syncFluidShares } from './systems/fluids';
 import type { Dir } from '../core/types';
@@ -49,10 +50,11 @@ export interface SaveFile {
   milestones: string[];
   builtTotal: Record<string, number>;
   /** interface state that belongs to this factory (optional; older saves lack it) */
-  ui?: { tutorialStep?: number };
+  ui?: { tutorialStep?: number; megaAck?: boolean };
   research?: { done: string[]; active: string | null; delivered: Record<string, number> };
   market?: Record<string, number>;
   events?: EventState;
+  mega?: MegaState;
   contracts?: import('./contracts').ContractState;
   scenario?: import('./scenario').ScenarioState | null;
 }
@@ -138,6 +140,7 @@ export function serializeWorld(w: World, name: string): SaveFile {
     research: { done: [...w.research.done], active: w.research.active, delivered: { ...w.research.delivered } },
     market: { ...w.market },
     events: structuredClone(w.events),
+    mega: structuredClone(w.mega),
     contracts: clone(w.contracts),
     scenario: w.scenario ? { ...w.scenario } : null,
   };
@@ -178,6 +181,7 @@ export function deserializeWorld(save: SaveFile, terrain?: TerrainData): World {
   if (save.research) w.research = { done: new Set(save.research.done), active: save.research.active, delivered: { ...save.research.delivered } };
   w.market = { ...(save.market ?? {}) };
   if (save.events) w.events = structuredClone(save.events);
+  if (save.mega) w.mega = structuredClone(save.mega);
   if (save.contracts) w.contracts = JSON.parse(JSON.stringify(save.contracts));
   if (save.scenario) w.scenario = { ...save.scenario };
   return w;

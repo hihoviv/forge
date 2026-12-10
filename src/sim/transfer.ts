@@ -83,6 +83,11 @@ export function acceptItem(w: World, e: Entity, item: string, simulate: boolean)
   const s = w.storages.get(e);
   if (s) return storageAccept(w, e, s, item, simulate);
   if (w.splitters.has(e)) return splitterAccept(w, e, item, simulate);
+  if (BUILDING[w.tf.get(e)!.kind].mega) {
+    if (!w.megaWants(item)) return false;
+    if (!simulate) w.megaDeliver(item);
+    return true;
+  }
   if (BUILDING[w.tf.get(e)!.kind].lab) {
     if (!w.labWants(item)) return false;
     if (!simulate) w.labDeliver(item);

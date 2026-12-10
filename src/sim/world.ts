@@ -1,3 +1,4 @@
+import { MEGA_STAGES, newMegaState, type MegaState } from '../data/megaproject';
 import { eventMult, newEventState, type EventState } from './events';
 import { Registry } from '../core/ecs';
 import { DX, DY, NO_ENTITY, type Dir, type Entity } from '../core/types';
@@ -31,7 +32,8 @@ export type WorldEvent =
   | { type: 'milestone'; id: string }
   | { type: 'power' }
   | { type: 'research'; id: string; done: boolean }
-  | { type: 'scenario'; result: 'won' | 'lost' };
+  | { type: 'scenario'; result: 'won' | 'lost' }
+  | { type: 'mega'; stage: number; done: boolean };
 
 export interface PlacementCheck {
   ok: boolean;
@@ -94,6 +96,8 @@ export class World {
   research = { done: new Set<string>(), active: null as string | null, delivered: {} as Record<string, number> };
   /** market saturation multiplier per item (1 = base price) */
   market: Record<string, number> = {};
+  /** the Grand Observatory megaproject (one per world) */
+  mega: MegaState = newMegaState();
   /** timed price swings (career) */
   events: EventState = newEventState();
   contracts: ContractState = newContractState();
@@ -214,6 +218,7 @@ export class World {
     const tiles: PlacementCheck['tiles'] = [];
     let reason = '';
     if (!this.isBuildingUnlocked(kind)) reason = `Requires research: ${researchFor('building', kind)?.name}`;
+    if (BUILDING[kind]?.mega && [...this.tf.values()].some((t) => BUILDING[t.kind].mega)) reason ||= 'Only one Grand Observatory can be built';
     let trees = 0;
     let ore = 0;
     const levelCount = [0, 0, 0, 0, 0];
@@ -529,6 +534,24 @@ export class World {
     if (!id) return false;
     const need = RESEARCH_BY_ID[id].samples[item] ?? 0;
     return (this.research.delivered[item] ?? 0) < need;
+  }
+  megaWants(item: string): boolean {
+    const st = MEGA_STAGES[this.mega.stage];
+    return !!st && (this.mega.delivered[item] ?? 0) < (st.needs[item] ?? 0);
+  }
+  megaDeliver(item: string): void {
+    const st = MEGA_STAGES[this.mega.stage];
+    this.mega.delivered[item] = (this.mega.delivered[item] ?? 0) + 1;
+    this.stats.consumed(item, 1, '@project');
+    if (Object.entries(st.needs).every(([k, n]) => (this.mega.delivered[k] ?? 0) >= n)) {
+      this.mega.stage++;
+      this.mega.delivered = {};
+      if (this.mode === 'career') this.earn(st.reward);
+      const last = this.mega.stage >= MEGA_STAGES.length;
+      if (last) this.mega.completedAt = this.tick;
+      this.emit({ type: 'mega', stage: this.mega.stage, done: last });
+      this.notify('good', last ? 'The Grand Observatory is complete!' : `Observatory stage complete: ${st.name}${this.mode === 'career' ? ` (+¢${st.reward.toLocaleString()})` : ''}`);
+    }
   }
   labDeliver(item: string): void {
     const id = this.research.active!;

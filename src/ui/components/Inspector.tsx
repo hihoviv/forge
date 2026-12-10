@@ -14,6 +14,7 @@ import { netFor, oilUnder } from '../../sim/systems/fluids';
 import { itemIconUrl } from '../icons';
 import { fmtCredits, fmtNum, fmtTime } from '../format';
 import { Sparkline } from './Sparkline';
+import { MegaProgress } from './MegaProgress';
 
 function ItemSlot({ item, count, cap, dim }: { item: string; count: number; cap?: number; dim?: boolean }) {
   return (
@@ -205,6 +206,7 @@ export function Inspector({ game }: { game: Game }) {
       )}
 
       {fl && <FluidSection game={game} />}
+      {def.mega && <MegaProgress game={game} />}
 
       {gen && (
         <>

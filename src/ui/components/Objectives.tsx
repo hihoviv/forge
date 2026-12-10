@@ -3,6 +3,7 @@ import type { Game } from '../../game/game';
 import { MILESTONES } from '../../data/milestones';
 import { milestoneProgress } from '../../sim/simulation';
 import { fmtCredits } from '../format';
+import { MegaProgress } from './MegaProgress';
 
 export function Objectives({ game }: { game: Game }) {
   const [open, setOpen] = useState(true);
@@ -34,7 +35,18 @@ export function Objectives({ game }: { game: Game }) {
               </div>
             );
           })}
-          {!active.length && <div className="muted small">All Phase 1 objectives complete. Keep expanding!</div>}
+          {!active.length && (
+            <div className="obj">
+              <b>Grand Observatory</b>
+              {[...w.tf.values()].some((t) => t.kind === 'observatory') ? (
+                <MegaProgress game={game} compact />
+              ) : (
+                <div className="muted small">
+                  {w.isBuildingUnlocked('observatory') ? 'Build the Grand Observatory (Storage & Trade tab) and deliver its four stages.' : 'Research Robotics to unlock the Grand Observatory — the final project.'}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

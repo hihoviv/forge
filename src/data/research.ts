@@ -34,7 +34,7 @@ export const RESEARCH: ResearchDef[] = [
   { id: 'process_control', name: 'Process Control', tier: 3, requires: ['assembly'], credits: 12000, samples: { circuit: 60, frame: 10 }, description: 'Automated feedback loops: Logic Sensors, and every furnace, press and assembler crafts 20% faster.', unlocks: { buildings: ['sensor'] }, bonus: { craftSpeed: 1.2 } },
   { id: 'optics', name: 'Optics & Displays', tier: 4, requires: ['motors', 'light_metals', 'masonry'], credits: 16000, samples: { motor: 20, aluminum_sheet: 40, glass: 40 }, description: 'Fused silica and display panels.', unlocks: { recipes: ['smelt_silica', 'asm_display'] } },
   { id: 'photonics', name: 'Photonics', tier: 5, requires: ['optics', 'precision_parts'], credits: 20000, samples: { display: 10, silica: 40, heat_sink: 20 }, description: 'Optical fiber and fiber-linked control units.', unlocks: { recipes: ['press_fiber', 'asm_control_unit'] } },
-  { id: 'robotics', name: 'Robotics', tier: 6, requires: ['photonics', 'rare_earths', 'motors'], credits: 30000, samples: { control_unit: 10, motor: 30, magnet: 40 }, description: 'Servo drives and complete robotic units — the most valuable product line.', unlocks: { recipes: ['asm_servo', 'asm_robot'] } },
+  { id: 'robotics', name: 'Robotics', tier: 6, requires: ['photonics', 'rare_earths', 'motors'], credits: 30000, samples: { control_unit: 10, motor: 30, magnet: 40 }, description: 'Servo drives and complete robotic units — the most valuable product line.', unlocks: { recipes: ['asm_servo', 'asm_robot'], buildings: ['observatory'] } },
 ];
 
 export const RESEARCH_BY_ID: Record<string, ResearchDef> = Object.fromEntries(RESEARCH.map((r) => [r.id, r]));

@@ -340,3 +340,11 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .event-chip.boom { color: #7ee2a4; border-color: rgba(70, 209, 125, 0.45); background: rgba(70, 209, 125, 0.1); }
 .event-chip.glut { color: #ff9aa0; border-color: rgba(229, 72, 77, 0.45); background: rgba(229, 72, 77, 0.1); }
 @media (max-width: 1180px) { .event-chip > span:nth-child(2) { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; } }
+.mega { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.4rem; }
+.mega-stages { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.mega-stage { font-size: 0.68rem; padding: 0.1rem 0.4rem; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.mega-stage.done { color: var(--green, #46d17d); border-color: rgba(70,209,125,0.4); }
+.mega-stage.cur { color: var(--orange); border-color: var(--orange); }
+.mega-need { display: grid; grid-template-columns: 16px 1fr auto; align-items: center; gap: 0.2rem 0.4rem; }
+.mega-need .bar { grid-column: 1 / -1; }
+.mega .bar.thin > div { background: #ffd27a; }
