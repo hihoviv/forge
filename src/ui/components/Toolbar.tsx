@@ -74,7 +74,7 @@ export function Toolbar({ game }: { game: Game }) {
                   <button key={b.id} data-kind={b.id} className={'bcard ' + (on ? 'on ' : '') + (afford ? '' : 'poor ') + (unlocked ? '' : 'locked')} onClick={() => game.selectBuild(b.id)}>
                     {!unlocked && <span className="lock">🔒</span>}
                     <img src={buildingIconUrl(b.id)} alt="" draggable={false} />
-                    <span className="hk">{b.hotkey}</span>
+                    {b.hotkey && <span className="hk">{b.hotkey}</span>}
                     <span className="nm">{b.name}</span>
                     <span className="cost mono">{fmtCredits(b.cost)}</span>
                     <div className="tip">
@@ -83,7 +83,7 @@ export function Toolbar({ game }: { game: Game }) {
                       <p>{b.description}</p>
                       {!unlocked && <span className="neg small">Requires research: {researchFor('building', b.id)?.name} — click to open Research</span>}
                       <span className="muted small">
-                        {b.w}×{b.h} tiles · hotkey {b.hotkey}
+                        {b.w}×{b.h} tiles{b.hotkey ? ` · hotkey ${b.hotkey}` : ''}
                         {b.upkeep && game.world.mode === 'career' ? ` · runs ¢${b.upkeep}/min` : ''}
                       </span>
                     </div>

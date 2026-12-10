@@ -159,7 +159,7 @@ function EventChip({ game }: { game: Game }) {
   const left = Math.max(0, Math.ceil((ev.end - game.world.tick) / 60));
   const pct = Math.round(Math.abs(ev.mult - 1) * 100);
   return (
-    <div className={'event-chip ' + ev.kind} title={ev.kind === 'boom' ? 'Market boom: this item sells for more until the timer runs out' : 'Market glut: this item sells for less until the timer runs out. Storage Depots can hold stock meanwhile.'}>
+    <div className={'event-chip ' + ev.kind} title={ev.kind === 'boom' ? 'Market boom: this item sells for more until the timer runs out' : 'Market glut: this item sells for less until the timer runs out. Storage Silos can hold stock meanwhile.'}>
       <span>{ev.kind === 'boom' ? '▲' : '▼'}</span>
       <span>{ITEM[ev.item].name}</span>
       <b className="mono">{ev.kind === 'boom' ? '+' : '−'}{pct}%</b>

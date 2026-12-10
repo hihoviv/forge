@@ -66,6 +66,6 @@ export function eventsSecond(w: World): void {
   ev.active = { item, kind: glut ? 'glut' : 'boom', mult, start: w.tick, end: w.tick + len };
   ev.count++;
   const name = ITEM[item].name;
-  if (glut) w.notify('warn', `Market glut: ${name} sells for ${pct(mult)} for ${len / MIN} min — hold stock in a Storage Depot or switch products`);
+  if (glut) w.notify('warn', `Market glut: ${name} sells for ${pct(mult)} for ${len / MIN} min — hold stock in a Storage Silo or switch products`);
   else w.notify('good', `Market boom: ${name} sells for ${pct(mult)} for ${len / MIN} min`);
 }
