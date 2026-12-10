@@ -1,0 +1,357 @@
+import { Registry } from '../core/ecs';
+import { NO_ENTITY, type Dir, type Entity } from '../core/types';
+import { BUILDING } from '../data/buildings';
+import { ITEM } from '../data/items';
+import { RECIPE } from '../data/recipes';
+import { RESOURCE_BY_INDEX } from '../data/resources';
+import type { BeltC, CrafterC, DrillC, InserterC, SellerC, StorageC, Transform } from './components';
+import { newUtil } from './components';
+import { DAY_TICKS, EXPLORE_RADIUS, H_MOUNTAIN, H_WATER, STARTING_CREDITS, TICK_RATE, TREE_CLEAR_COST } from './constants';
+import { footprint, worldPorts } from './geometry';
+import { Stats } from './stats';
+import type { TerrainData } from './worldgen';
+
+export type GameMode = 'career' | 'sandbox';
+
+export type WorldEvent =
+  | { type: 'built'; e: Entity }
+  | { type: 'removed'; e: Entity; kind: string; x: number; y: number; w: number; h: number }
+  | { type: 'changed'; e: Entity }
+  | { type: 'trees'; tiles: number[] }
+  | { type: 'explored'; x0: number; y0: number; x1: number; y1: number }
+  | { type: 'resource'; tile: number }
+  | { type: 'notify'; level: 'info' | 'warn' | 'good'; text: string; x?: number; y?: number }
+  | { type: 'milestone'; id: string };
+
+export interface PlacementCheck {
+  ok: boolean;
+  reason: string;
+  cost: number;
+  trees: number;
+  /** tiles of the footprint with their individual validity (for the preview overlay) */
+  tiles: { x: number; y: number; ok: boolean }[];
+}
+
+/** Depletion visual thresholds — the renderer is told when a tile crosses one. */
+const RESOURCE_TIERS = [0, 150, 500];
+
+export class World {
+  readonly size: number;
+  readonly terrain: TerrainData;
+  readonly explored: Uint8Array;
+  /** tile → entity id occupying it (spatial index) */
+  readonly grid: Int32Array;
+
+  readonly reg = new Registry();
+  readonly tf = this.reg.store<Transform>('transform');
+  readonly belts = this.reg.store<BeltC>('belt');
+  readonly crafters = this.reg.store<CrafterC>('crafter');
+  readonly drills = this.reg.store<DrillC>('drill');
+  readonly storages = this.reg.store<StorageC>('storage');
+  readonly inserters = this.reg.store<InserterC>('inserter');
+  readonly sellers = this.reg.store<SellerC>('seller');
+
+  credits: number;
+  tick = 0;
+  readonly stats = new Stats();
+  readonly milestonesDone = new Set<string>();
+  /** count of buildings ever constructed, per kind (milestones) */
+  builtTotal: Record<string, number> = {};
+
+  /** belts in downstream-first processing order */
+  beltOrder: Entity[] = [];
+  topologyDirty = true;
+
+  private listeners: ((e: WorldEvent) => void)[] = [];
+
+  constructor(terrain: TerrainData, readonly mode: GameMode = 'career') {
+    this.terrain = terrain;
+    this.size = terrain.size;
+    this.explored = new Uint8Array(this.size * this.size);
+    this.grid = new Int32Array(this.size * this.size);
+    this.credits = mode === 'sandbox' ? Infinity : STARTING_CREDITS;
+    this.explore(terrain.spawnX, terrain.spawnY, 30);
+  }
+
+  get seed(): number {
+    return this.terrain.seed;
+  }
+
+  // ---------------------------------------------------------------- events
+  on(fn: (e: WorldEvent) => void): () => void {
+    this.listeners.push(fn);
+    return () => {
+      this.listeners = this.listeners.filter((l) => l !== fn);
+    };
+  }
+  emit(ev: WorldEvent): void {
+    for (const l of this.listeners) l(ev);
+  }
+  notify(level: 'info' | 'warn' | 'good', text: string, x?: number, y?: number): void {
+    this.emit({ type: 'notify', level, text, x, y });
+  }
+
+  // ---------------------------------------------------------------- tiles
+  inBounds(x: number, y: number): boolean {
+    return x >= 0 && y >= 0 && x < this.size && y < this.size;
+  }
+  idx(x: number, y: number): number {
+    return y * this.size + x;
+  }
+  entityAt(x: number, y: number): Entity {
+    return this.inBounds(x, y) ? this.grid[y * this.size + x] : NO_ENTITY;
+  }
+  heightAt(x: number, y: number): number {
+    return this.inBounds(x, y) ? this.terrain.height[y * this.size + x] : 0;
+  }
+
+  /** fraction of the day 0..1 (0.5 = noon) */
+  get timeOfDay(): number {
+    return ((this.tick / DAY_TICKS) + 0.3) % 1;
+  }
+  get seconds(): number {
+    return this.tick / TICK_RATE;
+  }
+
+  explore(cx: number, cy: number, r: number): void {
+    const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(this.size - 1, Math.ceil(cx + r));
+    const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(this.size - 1, Math.ceil(cy + r));
+    let changed = false;
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++) {
+        const i = y * this.size + x;
+        if (!this.explored[i] && (x - cx) ** 2 + (y - cy) ** 2 <= r * r) {
+          this.explored[i] = 1;
+          changed = true;
+        }
+      }
+    if (changed) this.emit({ type: 'explored', x0, y0, x1, y1 });
+  }
+
+  canAfford(cost: number): boolean {
+    return this.mode === 'sandbox' || this.credits >= cost;
+  }
+  spend(cost: number): void {
+    if (this.mode === 'sandbox' || cost === 0) return;
+    this.credits -= cost;
+    this.stats.expense(cost);
+  }
+  earn(value: number): void {
+    if (this.mode === 'sandbox') return;
+    this.credits += value;
+  }
+
+  // ---------------------------------------------------------------- placement
+  checkPlacement(kind: string, x: number, y: number, rot: Dir, ignore: Entity = NO_ENTITY): PlacementCheck {
+    const def = BUILDING[kind];
+    const { w, h } = footprint(def, rot);
+    const tiles: PlacementCheck['tiles'] = [];
+    let reason = '';
+    let trees = 0;
+    let level = -1;
+    let ore = 0;
+    for (let dy = 0; dy < h; dy++)
+      for (let dx = 0; dx < w; dx++) {
+        const tx = x + dx, ty = y + dy;
+        let ok = true;
+        if (!this.inBounds(tx, ty)) {
+          ok = false;
+          reason ||= 'Outside the map';
+        } else {
+          const i = this.idx(tx, ty);
+          const ht = this.terrain.height[i];
+          if (!this.explored[i]) { ok = false; reason ||= 'Unexplored territory — build nearby to survey it'; }
+          else if (ht === H_WATER) { ok = false; reason ||= 'Cannot build on water'; }
+          else if (ht === H_MOUNTAIN) { ok = false; reason ||= 'Mountain terrain is too steep'; }
+          else if (this.grid[i] !== NO_ENTITY && this.grid[i] !== ignore) { ok = false; reason ||= 'Tile is occupied'; }
+          if (ok && level >= 0 && ht !== level) { ok = false; reason ||= 'Footprint spans uneven ground'; }
+          if (ht >= 1 && ht <= 3 && level < 0) level = ht;
+          if (this.terrain.tree[i]) trees++;
+          const r = this.terrain.resource[i];
+          if (r && RESOURCE_BY_INDEX[r]?.item && this.terrain.amount[i] > 0) ore++;
+        }
+        tiles.push({ x: tx, y: ty, ok });
+      }
+    if (!reason && def.drill && ore === 0) {
+      reason = 'No mineable deposit under the drill';
+      for (const t of tiles) t.ok = false;
+    }
+    const cost = def.cost + trees * TREE_CLEAR_COST;
+    if (!reason && !this.canAfford(cost)) reason = `Insufficient credits (need ¢${cost.toLocaleString()})`;
+    return { ok: reason === '', reason, cost, trees, tiles };
+  }
+
+  /** Build without validation or payment (used by placement after checks, and by save loading). */
+  spawnBuilding(kind: string, x: number, y: number, rot: Dir, id?: Entity): Entity {
+    const def = BUILDING[kind];
+    const { w, h } = footprint(def, rot);
+    const e = this.reg.create(id);
+    this.tf.set(e, {
+      kind,
+      x,
+      y,
+      rot,
+      w,
+      h,
+      inPorts: worldPorts(kind, x, y, rot, 'inputs'),
+      outPorts: worldPorts(kind, x, y, rot, 'outputs'),
+      builtAt: this.tick,
+    });
+    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) this.grid[this.idx(x + dx, y + dy)] = e;
+    if (def.belt) {
+      this.belts.set(e, { dir: rot, speed: def.belt.speed, items: [], pos: [], shape: 'straight', movedAcc: 0, moved: 0, blockedAcc: 0, blocked: 0 });
+      this.topologyDirty = true;
+    }
+    if (def.crafter) {
+      this.crafters.set(e, {
+        recipe: null,
+        auto: def.crafter.categories.includes('smelting'),
+        inputs: {},
+        outputs: {},
+        working: false,
+        progress: 0,
+        fuelItem: null,
+        fuelCount: 0,
+        energy: 0,
+        status: 'no_recipe',
+        missing: [],
+        crafted: 0,
+        outCursor: 0,
+        util: newUtil(),
+      });
+    }
+    if (def.drill) this.drills.set(e, { progress: 0, out: [], cursor: 0, status: 'working', mined: 0, util: newUtil() });
+    if (def.storage) this.storages.set(e, { items: {} });
+    if (def.inserter) this.inserters.set(e, { dir: rot, arm: 0, held: null, state: 'to_pick', status: 'waiting', moved: 0 });
+    if (def.seller) this.sellers.set(e, { sold: {}, revenue: 0 });
+    // neighbours' belt shapes may change
+    this.topologyDirty = true;
+    return e;
+  }
+
+  /** Validated, paid construction. Returns the new entity or null. */
+  build(kind: string, x: number, y: number, rot: Dir): Entity | null {
+    const chk = this.checkPlacement(kind, x, y, rot);
+    if (!chk.ok) return null;
+    const def = BUILDING[kind];
+    const { w, h } = footprint(def, rot);
+    const removed: number[] = [];
+    for (let dy = 0; dy < h; dy++)
+      for (let dx = 0; dx < w; dx++) {
+        const i = this.idx(x + dx, y + dy);
+        if (this.terrain.tree[i]) {
+          this.terrain.tree[i] = 0;
+          removed.push(i);
+        }
+      }
+    if (removed.length) this.emit({ type: 'trees', tiles: removed });
+    this.spend(chk.cost);
+    const e = this.spawnBuilding(kind, x, y, rot);
+    this.builtTotal[kind] = (this.builtTotal[kind] ?? 0) + 1;
+    this.explore(x + w / 2, y + h / 2, EXPLORE_RADIUS + Math.max(w, h));
+    this.emit({ type: 'built', e });
+    return e;
+  }
+
+  /** Items currently held inside an entity (destroyed on demolition). */
+  contents(e: Entity): Record<string, number> {
+    const out: Record<string, number> = {};
+    const add = (k: string, n: number) => {
+      if (n > 0) out[k] = (out[k] ?? 0) + n;
+    };
+    const b = this.belts.get(e);
+    if (b) for (const it of b.items) add(it, 1);
+    const c = this.crafters.get(e);
+    if (c) {
+      for (const [k, n] of Object.entries(c.inputs)) add(k, n);
+      for (const [k, n] of Object.entries(c.outputs)) add(k, n);
+      if (c.fuelItem) add(c.fuelItem, c.fuelCount);
+    }
+    const d = this.drills.get(e);
+    if (d) for (const it of d.out) add(it, 1);
+    const s = this.storages.get(e);
+    if (s) for (const [k, n] of Object.entries(s.items)) add(k, n);
+    const ins = this.inserters.get(e);
+    if (ins?.held) add(ins.held, 1);
+    return out;
+  }
+
+  demolish(e: Entity, refund = true): boolean {
+    const t = this.tf.get(e);
+    if (!t) return false;
+    const def = BUILDING[t.kind];
+    for (const [item, n] of Object.entries(this.contents(e))) this.stats.destroyed(item, n);
+    for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.grid[this.idx(t.x + dx, t.y + dy)] = NO_ENTITY;
+    if (refund && this.mode === 'career') {
+      this.credits += def.cost;
+      this.stats.refund(def.cost);
+    }
+    const { kind, x, y, w, h } = t;
+    this.reg.destroy(e);
+    this.topologyDirty = true;
+    this.emit({ type: 'removed', e, kind, x, y, w, h });
+    return true;
+  }
+
+  /** Rotate in place, keeping contents. Fails if the rotated footprint is blocked. */
+  rotate(e: Entity, rot: Dir): boolean {
+    const t = this.tf.get(e);
+    if (!t) return false;
+    const def = BUILDING[t.kind];
+    const fp = footprint(def, rot);
+    // free the old footprint temporarily so the check ignores ourselves
+    const chk = this.checkPlacement(t.kind, t.x, t.y, rot, e);
+    const okIgnoringCost = chk.tiles.every((tt) => tt.ok);
+    if (!okIgnoringCost) return false;
+    for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.grid[this.idx(t.x + dx, t.y + dy)] = NO_ENTITY;
+    t.rot = rot;
+    t.w = fp.w;
+    t.h = fp.h;
+    t.inPorts = worldPorts(t.kind, t.x, t.y, rot, 'inputs');
+    t.outPorts = worldPorts(t.kind, t.x, t.y, rot, 'outputs');
+    for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.grid[this.idx(t.x + dx, t.y + dy)] = e;
+    const b = this.belts.get(e);
+    if (b) b.dir = rot;
+    const ins = this.inserters.get(e);
+    if (ins) ins.dir = rot;
+    this.topologyDirty = true;
+    this.emit({ type: 'changed', e });
+    return true;
+  }
+
+  setRecipe(e: Entity, recipe: string | null): void {
+    const c = this.crafters.get(e);
+    if (!c || c.recipe === recipe) return;
+    // ingredients of the old recipe are returned to the output buffer so they are not lost
+    for (const [k, n] of Object.entries(c.inputs)) if (n > 0) c.outputs[k] = (c.outputs[k] ?? 0) + n;
+    if (c.working) {
+      // abandon the in-progress craft: refund its ingredients too
+      const old = c.recipe ? RECIPE[c.recipe] : null;
+      if (old)
+        for (const s of old.inputs) {
+          c.outputs[s.item] = (c.outputs[s.item] ?? 0) + s.amount;
+          this.stats.unconsumed(s.item, s.amount);
+        }
+    }
+    c.inputs = {};
+    c.working = false;
+    c.progress = 0;
+    c.recipe = recipe;
+    this.emit({ type: 'changed', e });
+  }
+
+  /** Decrement a resource tile; emits a render event when a visual tier is crossed. */
+  mineTile(i: number): string | null {
+    const r = RESOURCE_BY_INDEX[this.terrain.resource[i]];
+    if (!r?.item || this.terrain.amount[i] <= 0) return null;
+    const before = this.terrain.amount[i];
+    const after = before - 1;
+    this.terrain.amount[i] = after;
+    for (const tier of RESOURCE_TIERS) if (before > tier && after <= tier) this.emit({ type: 'resource', tile: i });
+    return r.item;
+  }
+
+  itemPrice(item: string): number {
+    return ITEM[item]?.price ?? 0;
+  }
+}

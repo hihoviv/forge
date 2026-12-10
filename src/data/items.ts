@@ -1,0 +1,51 @@
+/** Item definitions. All gameplay behaviour keys off these records — no per-item code paths. */
+export type ItemShape = 'ore' | 'coal' | 'powder' | 'ingot' | 'plate' | 'gear' | 'brick' | 'glass' | 'wire' | 'crystal';
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  shape: ItemShape;
+  /** primary / secondary colours used by the procedural icon painter */
+  color: string;
+  color2: string;
+  stack: number;
+  /** base sale price in credits at the Freight Terminal (Phase 1: fixed) */
+  price: number;
+  /** energy released when burned, in joules (undefined = not a fuel) */
+  fuel?: number;
+  description: string;
+}
+
+const MJ = 1_000_000;
+
+export const ITEMS: ItemDef[] = [
+  { id: 'iron_ore', name: 'Iron Ore', shape: 'ore', color: '#8a6f63', color2: '#b5876a', stack: 50, price: 1, description: 'Hematite-rich rock. Smelt into iron ingots.' },
+  { id: 'copper_ore', name: 'Copper Ore', shape: 'ore', color: '#b0643a', color2: '#4fb39a', stack: 50, price: 1, description: 'Malachite-veined ore. Smelt into copper ingots.' },
+  { id: 'coal', name: 'Coal', shape: 'coal', color: '#26262b', color2: '#55555f', stack: 50, price: 2, fuel: 4 * MJ, description: 'Fossil fuel. Burned by furnaces and presses (4 MJ).' },
+  { id: 'stone', name: 'Stone', shape: 'ore', color: '#8c8a83', color2: '#b8b4a8', stack: 50, price: 1, description: 'Quarried stone. Fired into bricks.' },
+  { id: 'sand', name: 'Sand', shape: 'powder', color: '#d8c38c', color2: '#efe0b0', stack: 100, price: 1, description: 'Fine silica sand. Melts into glass.' },
+  { id: 'bauxite', name: 'Bauxite', shape: 'ore', color: '#b4583c', color2: '#e0a57a', stack: 50, price: 2, description: 'Aluminium ore. Requires high-temperature smelting.' },
+  { id: 'quartz', name: 'Raw Quartz', shape: 'crystal', color: '#d9e4ec', color2: '#9fc4dc', stack: 50, price: 3, description: 'Clear crystalline quartz.' },
+  { id: 'rare_ore', name: 'Rare Earth Ore', shape: 'crystal', color: '#7d4fb0', color2: '#c59af0', stack: 50, price: 9, description: 'Lanthanide-bearing mineral. Valuable even unrefined.' },
+
+  { id: 'iron_ingot', name: 'Iron Ingot', shape: 'ingot', color: '#9aa3ad', color2: '#d5dce3', stack: 100, price: 5, description: 'Cast iron bar.' },
+  { id: 'copper_ingot', name: 'Copper Ingot', shape: 'ingot', color: '#c77a45', color2: '#f0b080', stack: 100, price: 5, description: 'Refined copper bar.' },
+  { id: 'steel_ingot', name: 'Steel Ingot', shape: 'ingot', color: '#6f7d8c', color2: '#c3d0dc', stack: 100, price: 24, description: 'Carbon steel. Three iron ingots, long burn.' },
+  { id: 'aluminum_ingot', name: 'Aluminium Ingot', shape: 'ingot', color: '#c6ccd4', color2: '#f4f7fa', stack: 100, price: 14, description: 'Light, corrosion resistant metal.' },
+  { id: 'stone_brick', name: 'Stone Brick', shape: 'brick', color: '#a5765a', color2: '#c99878', stack: 100, price: 4, description: 'Kiln-fired construction brick.' },
+  { id: 'glass', name: 'Glass Pane', shape: 'glass', color: '#9fd8e0', color2: '#e6fbff', stack: 100, price: 5, description: 'Float glass for optics and panels.' },
+  { id: 'silica', name: 'Fused Silica', shape: 'crystal', color: '#e8eef2', color2: '#ffffff', stack: 100, price: 8, description: 'High-purity melted quartz.' },
+
+  { id: 'iron_plate', name: 'Iron Plate', shape: 'plate', color: '#8d97a1', color2: '#c9d1d9', stack: 100, price: 8, description: 'Pressed structural plate.' },
+  { id: 'copper_plate', name: 'Copper Sheet', shape: 'plate', color: '#c07040', color2: '#eaa676', stack: 100, price: 8, description: 'Rolled copper sheet.' },
+  { id: 'steel_plate', name: 'Steel Plate', shape: 'plate', color: '#5f6d7c', color2: '#b0bfcc', stack: 100, price: 32, description: 'Hardened load-bearing plate.' },
+  { id: 'aluminum_sheet', name: 'Aluminium Sheet', shape: 'plate', color: '#bfc7d0', color2: '#f2f5f8', stack: 100, price: 19, description: 'Lightweight panel sheet.' },
+  { id: 'iron_gear', name: 'Iron Gear', shape: 'gear', color: '#7f8992', color2: '#c4ccd4', stack: 100, price: 20, description: 'Stamped drive gear. Two iron plates.' },
+  { id: 'copper_wire', name: 'Copper Wire', shape: 'wire', color: '#d48448', color2: '#f7c08f', stack: 200, price: 3, description: 'Drawn conductor wire.' },
+];
+
+export const ITEM: Record<string, ItemDef> = Object.fromEntries(ITEMS.map((i) => [i.id, i]));
+
+export function itemName(id: string): string {
+  return ITEM[id]?.name ?? id;
+}

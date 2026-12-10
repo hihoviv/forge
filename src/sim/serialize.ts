@@ -1,0 +1,134 @@
+import type { Dir } from '../core/types';
+import type { BeltC, CrafterC, DrillC, InserterC, SellerC, StorageC } from './components';
+import { generateTerrain, type TerrainData } from './worldgen';
+import { World, type GameMode } from './world';
+
+export const SAVE_VERSION = 1;
+
+export interface SaveEntity {
+  id: number;
+  kind: string;
+  x: number;
+  y: number;
+  rot: Dir;
+  belt?: Pick<BeltC, 'items' | 'pos'>;
+  crafter?: Omit<CrafterC, 'status' | 'missing' | 'util'>;
+  drill?: Omit<DrillC, 'status' | 'util'>;
+  storage?: StorageC;
+  inserter?: Pick<InserterC, 'arm' | 'held' | 'state' | 'moved'>;
+  seller?: SellerC;
+}
+
+export interface SaveFile {
+  version: number;
+  name: string;
+  savedAt: number;
+  seed: number;
+  size: number;
+  mode: GameMode;
+  credits: number | null;
+  tick: number;
+  nextId: number;
+  /** tiles whose tree was cleared */
+  treesCleared: number[];
+  /** [tile, amount] for every resource tile whose amount changed */
+  resources: [number, number][];
+  explored: string;
+  entities: SaveEntity[];
+  stats: ReturnType<World['stats']['serialize']>;
+  milestones: string[];
+  builtTotal: Record<string, number>;
+}
+
+function packBits(a: Uint8Array): string {
+  const bytes = new Uint8Array(Math.ceil(a.length / 8));
+  for (let i = 0; i < a.length; i++) if (a[i]) bytes[i >> 3] |= 1 << (i & 7);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function unpackBits(str: string, out: Uint8Array): void {
+  const s = atob(str);
+  for (let i = 0; i < out.length; i++) out[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1;
+}
+
+export function serializeWorld(w: World, name: string): SaveFile {
+  const base = generateTerrain(w.seed, w.size);
+  const treesCleared: number[] = [];
+  const resources: [number, number][] = [];
+  const t = w.terrain;
+  for (let i = 0; i < t.tree.length; i++) {
+    if (base.tree[i] && !t.tree[i]) treesCleared.push(i);
+    if (t.resource[i] && base.amount[i] !== t.amount[i]) resources.push([i, t.amount[i]]);
+  }
+  const clone = <T>(o: T): T => JSON.parse(JSON.stringify(o));
+  const entities: SaveEntity[] = [];
+  for (const [id, tf] of w.tf.entries()) {
+    const se: SaveEntity = { id, kind: tf.kind, x: tf.x, y: tf.y, rot: tf.rot };
+    const b = w.belts.get(id);
+    if (b) se.belt = { items: [...b.items], pos: [...b.pos] };
+    const c = w.crafters.get(id);
+    if (c) {
+      const { status: _s, missing: _m, util: _u, ...rest } = c;
+      se.crafter = clone(rest);
+    }
+    const d = w.drills.get(id);
+    if (d) {
+      const { status: _s, util: _u, ...rest } = d;
+      se.drill = clone(rest);
+    }
+    const s = w.storages.get(id);
+    if (s) se.storage = clone(s);
+    const ins = w.inserters.get(id);
+    if (ins) se.inserter = { arm: ins.arm, held: ins.held, state: ins.state, moved: ins.moved };
+    const sel = w.sellers.get(id);
+    if (sel) se.seller = clone(sel);
+    entities.push(se);
+  }
+  return {
+    version: SAVE_VERSION,
+    name,
+    savedAt: Date.now(),
+    seed: w.seed,
+    size: w.size,
+    mode: w.mode,
+    credits: w.mode === 'sandbox' ? null : w.credits,
+    tick: w.tick,
+    nextId: w.reg.peekNextId,
+    treesCleared,
+    resources,
+    explored: packBits(w.explored),
+    entities,
+    stats: clone(w.stats.serialize()),
+    milestones: [...w.milestonesDone],
+    builtTotal: { ...w.builtTotal },
+  };
+}
+
+/** Rebuild a world from a save. `terrain` may be supplied (e.g. generated in a worker). */
+export function deserializeWorld(save: SaveFile, terrain?: TerrainData): World {
+  if (save.version !== SAVE_VERSION) throw new Error(`Unsupported save version ${save.version}`);
+  const t = terrain ?? generateTerrain(save.seed, save.size);
+  for (const i of save.treesCleared) t.tree[i] = 0;
+  for (const [i, a] of save.resources) t.amount[i] = a;
+  const w = new World(t, save.mode);
+  unpackBits(save.explored, w.explored);
+  w.credits = save.mode === 'sandbox' ? Infinity : (save.credits ?? 0);
+  w.tick = save.tick;
+  for (const se of save.entities) {
+    const e = w.spawnBuilding(se.kind, se.x, se.y, se.rot, se.id);
+    const tf = w.tf.get(e)!;
+    tf.builtAt = -1000;
+    if (se.belt) Object.assign(w.belts.get(e)!, { items: [...se.belt.items], pos: [...se.belt.pos] });
+    if (se.crafter) Object.assign(w.crafters.get(e)!, se.crafter);
+    if (se.drill) Object.assign(w.drills.get(e)!, se.drill);
+    if (se.storage) Object.assign(w.storages.get(e)!, se.storage);
+    if (se.inserter) Object.assign(w.inserters.get(e)!, se.inserter);
+    if (se.seller) Object.assign(w.sellers.get(e)!, se.seller);
+  }
+  w.reg.peekNextId = Math.max(w.reg.peekNextId, save.nextId);
+  w.stats.load(save.stats);
+  for (const m of save.milestones) w.milestonesDone.add(m);
+  w.builtTotal = { ...save.builtTotal };
+  return w;
+}
