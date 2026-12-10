@@ -300,5 +300,5 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .cat-tab.on { color: var(--text); border-bottom-color: var(--orange); }
 .bcard { width: clamp(3.8rem, 4.6vw, 5.2rem); }
 .bcard img { width: clamp(2.6rem, 3.1vw, 3.5rem); height: clamp(2.6rem, 3.1vw, 3.5rem); }
-.heat-legend { position: absolute; right: 0.8rem; top: 4rem; width: 13rem; padding: 0.45rem 0.6rem; font-size: 0.72rem; z-index: 8; display: flex; flex-direction: column; gap: 0.25rem; }
+.heat-legend { position: absolute; right: 0.8rem; bottom: calc(236px + 2.2rem); width: 13rem; padding: 0.45rem 0.6rem; font-size: 0.72rem; z-index: 8; display: flex; flex-direction: column; gap: 0.25rem; }
 .heat-ramp { height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(52,84,160), rgb(46,196,120), rgb(242,193,78), rgb(229,72,77)); }
