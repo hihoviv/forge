@@ -1,10 +1,10 @@
 import type { Entity } from '../../core/types';
 import { BUILDING } from '../../data/buildings';
 import { ITEM } from '../../data/items';
-import { RECIPE } from '../../data/recipes';
+import { RECIPE, type RecipeDef } from '../../data/recipes';
 import { RESOURCE_BY_INDEX } from '../../data/resources';
 import { DT } from '../constants';
-import type { UtilTracker } from '../components';
+import type { CrafterC, UtilTracker } from '../components';
 import { pushToTile } from '../transfer';
 import type { World } from '../world';
 
@@ -72,6 +72,7 @@ export function crafterSystem(w: World): void {
       c.missing = [];
       continue;
     }
+    let started = false;
     if (!c.working) {
       const blocked = recipe.outputs.some((o) => (c.outputs[o.item] ?? 0) + o.amount > def.outCap);
       if (blocked) {
@@ -90,6 +91,23 @@ export function crafterSystem(w: World): void {
       }
       c.working = true;
       c.progress = 0;
+      started = true;
+    }
+    if (def.electric) {
+      // power was allocated before crafters ran; a craft started this tick draws from the next tick
+      if (started) {
+        c.status = 'working';
+        continue;
+      }
+      if (c.power <= 0) {
+        c.status = 'no_power';
+        continue;
+      }
+      c.status = 'working';
+      c.util.acc += c.power;
+      c.progress += DT * def.speed * c.power;
+      if (c.progress >= recipe.time - 1e-9) finishCraft(w, c, recipe);
+      continue;
     }
     // burner: draw energy from the firebox
     const need = def.powerKW * 1000 * DT;
@@ -109,16 +127,18 @@ export function crafterSystem(w: World): void {
     c.status = 'working';
     c.util.acc++;
     c.progress += DT * def.speed;
-    if (c.progress >= recipe.time - 1e-9) {
-      for (const o of recipe.outputs) {
-        c.outputs[o.item] = (c.outputs[o.item] ?? 0) + o.amount;
-        w.stats.produced(o.item, o.amount);
-      }
-      c.crafted++;
-      c.working = false;
-      c.progress = 0;
-    }
+    if (c.progress >= recipe.time - 1e-9) finishCraft(w, c, recipe);
   }
+}
+
+function finishCraft(w: World, c: CrafterC, recipe: RecipeDef): void {
+  for (const o of recipe.outputs) {
+    c.outputs[o.item] = (c.outputs[o.item] ?? 0) + o.amount;
+    w.stats.produced(o.item, o.amount);
+  }
+  c.crafted++;
+  c.working = false;
+  c.progress = 0;
 }
 
 /** Machines push finished goods out of their output ports onto belts or straight into neighbouring machines. */
@@ -156,5 +176,5 @@ export function machineSecond(w: World, ticksPerSecond: number): void {
 }
 
 export function isMachine(w: World, e: Entity): boolean {
-  return w.drills.has(e) || w.crafters.has(e);
+  return w.drills.has(e) || w.crafters.has(e) || w.generators.has(e);
 }

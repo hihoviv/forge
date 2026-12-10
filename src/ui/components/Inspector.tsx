@@ -22,6 +22,42 @@ function ItemSlot({ item, count, cap, dim }: { item: string; count: number; cap?
   );
 }
 
+function NetworkSection({ w, net }: { w: Game['world']; net: number | undefined }) {
+  const n = net === undefined ? undefined : w.power.networks[net];
+  if (!n) {
+    return (
+      <div className="section">
+        <div className="label">Power network</div>
+        <span className="muted small">Not connected to any pole.</span>
+      </div>
+    );
+  }
+  const pct = n.capacityKW > 0 ? Math.min(100, (n.demandKW / n.capacityKW) * 100) : n.demandKW > 0 ? 100 : 0;
+  return (
+    <div className="section">
+      <div className="label">
+        Power network #{n.id + 1}
+        <span className={'mono small ' + (n.satisfaction < 0.999 ? 'neg' : 'pos')}>{Math.round(n.satisfaction * 100)}% satisfied</span>
+      </div>
+      <div className="kv small">
+        <span className="muted">Demand</span>
+        <span className="mono">{fmtNum(n.demandKW)} kW</span>
+        <span className="muted">Capacity</span>
+        <span className="mono">{fmtNum(n.capacityKW)} kW</span>
+        <span className="muted">Generators · machines · poles</span>
+        <span className="mono">
+          {n.generators.length} · {n.consumers.length} · {n.poles.length}
+        </span>
+      </div>
+      <div className="bar" style={{ marginTop: '0.4rem' }} title="Load: demand / capacity">
+        <div style={{ width: `${pct}%`, background: pct >= 100 ? 'var(--red)' : undefined }} />
+      </div>
+      <div className="label">Delivered kW · last {n.hist.length}s</div>
+      <Sparkline values={n.hist.map((h) => h.delivered)} max={Math.max(1, ...n.hist.map((h) => Math.max(h.capacity, h.demand)))} height={34} color="var(--yellow)" />
+    </div>
+  );
+}
+
 export function Inspector({ game }: { game: Game }) {
   const w = game.world;
   const e = game.selected;
@@ -35,6 +71,9 @@ export function Inspector({ game }: { game: Game }) {
   const b = w.belts.get(e);
   const ins = w.inserters.get(e);
   const sel = w.sellers.get(e);
+  const gen = w.generators.get(e);
+  const isPole = w.poles.has(e);
+  const electric = !!def.crafter?.electric;
   const recipe = c?.recipe ? RECIPE[c.recipe] : null;
   const util = c ? utilisation(c.util) : d ? utilisation(d.util) : null;
   const utilHist = c?.util.hist ?? d?.util.hist;
@@ -121,7 +160,21 @@ export function Inspector({ game }: { game: Game }) {
               </div>
             </div>
           </div>
-          <div className="section">
+          {electric && (
+            <>
+              <div className="section">
+                <div className="label">
+                  Power <span className="muted small">{def.crafter!.powerKW} kW draw while crafting</span>
+                </div>
+                <div className="bar thin">
+                  <div style={{ width: `${c.power * 100}%`, background: 'var(--yellow)' }} />
+                </div>
+                <span className="muted small mono">{c.working ? `receiving ${Math.round(c.power * 100)}% → ${fmtNum(def.crafter!.powerKW * c.power)} kW` : 'idle — not drawing power'}</span>
+              </div>
+              <NetworkSection w={w} net={w.power.netOf.get(e)} />
+            </>
+          )}
+          {!electric && (<div className="section">
             <div className="label">
               Firebox <span className="muted small">{def.crafter!.powerKW} kW draw</span>
             </div>
@@ -136,9 +189,43 @@ export function Inspector({ game }: { game: Game }) {
                 </span>
               </div>
             </div>
-          </div>
+          </div>)}
         </>
       )}
+
+      {gen && (
+        <>
+          <div className="section">
+            <div className="label">
+              Output <span className="mono small">{fmtNum(gen.loadKW)} / {def.generator!.maxKW} kW</span>
+            </div>
+            <div className="bar">
+              <div style={{ width: `${(gen.loadKW / def.generator!.maxKW) * 100}%`, background: 'var(--yellow)' }} />
+            </div>
+          </div>
+          <div className="section">
+            <div className="label">Fuel</div>
+            <div className="row">
+              {gen.fuelItem ? <ItemSlot item={gen.fuelItem} count={gen.fuelCount} cap={def.generator!.fuelSlots} /> : <ItemSlot item="coal" count={0} cap={def.generator!.fuelSlots} dim />}
+              <div className="fuel-meta">
+                <div className="bar thin heat">
+                  <div style={{ width: `${Math.min(100, (gen.energy / ITEM.coal.fuel!) * 100)}%` }} />
+                </div>
+                <span className="muted small mono">
+                  {gen.loadKW > 0
+                    ? `${fmtTime((gen.energy + (gen.fuelItem ? gen.fuelCount * ITEM[gen.fuelItem].fuel! : 0)) / (gen.loadKW * 1000))} at current load`
+                    : 'no load — fuel is not being burned'}
+                </span>
+              </div>
+            </div>
+            <div className="muted small" style={{ marginTop: '0.3rem' }}>
+              Lifetime supply <span className="mono">{(gen.supplied / 1e6).toFixed(1)} MJ</span>
+            </div>
+          </div>
+          <NetworkSection w={w} net={w.power.netOf.get(e)} />
+        </>
+      )}
+      {isPole && <NetworkSection w={w} net={w.power.netOf.get(e)} />}
 
       {d && (
         <div className="section">

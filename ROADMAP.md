@@ -20,15 +20,15 @@ Status key: ✅ done · 🟡 partial · ⬜ not started
 - ✅ Tests: belt throughput & compression, production ratios, fuel/power, depletion, inventory conservation, save/load lockstep, placement/undo
 
 Known Phase 1 simplifications (honest):
-- Drills run without power/fuel (power grid is Phase 2)
+- Drills, furnaces and presses stay burner/fuel-free of the grid; only Assembly Plants are electric so far
 - Sale prices are fixed (dynamic market is Phase 3)
 - No audio yet
 - Belts are single-lane
 
-## Phase 2 — Logistics & power ⬜
+## Phase 2 — Logistics & power 🟡
 - ⬜ Two-lane belts, splitters, mergers, underground belts, belt tiers
-- ⬜ Electric grid: generators, poles, consumption & brownouts
-- ⬜ Assemblers and the next recipe tier (circuits, motors, frames)
+- ✅ Electric grid: Coal Generator (900 kW, burns fuel only for power drawn), Power Poles (wire reach 9, 7×7 supply), union-find networks, proportional brownouts, power overlay (G), wire rendering
+- ✅ Assembly Plant (electric, 150 kW, 4 input ports) and the component tier: circuit board, electric motor, reinforced frame, display panel (25 items, 17 recipes)
 - ⬜ Fluids: pumps, pipes, tanks; oil extraction
 
 ## Phase 3 — Economy & research ⬜

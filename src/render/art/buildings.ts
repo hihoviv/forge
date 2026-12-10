@@ -227,6 +227,63 @@ function terminal(s: Scene): void {
   s.box(2.15, 2.15, 0.94, 0.08, 0.08, 1.2, PAL.steelLight, { layer: 0.94, bevel: false });
 }
 
+
+function assembler(s: Scene): void {
+  slab(s, 3, 3, PAL.concreteDark, 0.14, true);
+  const glazing: FaceDeco = (P, F) => {
+    P.panel(F, 0.06, 0.12, 0.94, 0.3, shade(PAL.steel, 0.85));
+    for (let i = 0; i < 4; i++) P.panel(F, 0.1 + i * 0.21, 0.42, 0.27 + i * 0.21, 0.82, '#1d4a52', '#14181d');
+    P.rivets(F, 0.05, 0.95, 0.94, 10);
+  };
+  s.box(0.3, 0.3, 0.14, 2.4, 2.4, 1.15, '#c9ced3', { deco: { front: glazing, right: glazing, left: glazing, back: glazing } });
+  // sawtooth roof
+  for (let i = 0; i < 3; i++) {
+    const u = 0.38 + i * 0.76;
+    s.box(u, 0.38, 1.29, 0.7, 2.24, 0.12, PAL.steel, { metal: true, layer: 1.29 });
+    s.box(u + 0.48, 0.42, 1.41, 0.16, 2.16, 0.24, PAL.teal, { layer: 1.41, top: shade(PAL.teal, 1.25), bevel: false });
+  }
+  // fan housings (the spinning blades are an animated part)
+  for (const v of [0.85, 2.15]) s.cyl(0.9, v, 1.41, 0.3, 0.16, PAL.steelDark, { metal: true, cap: '#0f1216', layer: 1.41 });
+  // power conduit
+  s.box(2.55, 0.35, 0.14, 0.14, 0.14, 1.32, PAL.yellow, { layer: 0.14, bevel: false });
+  s.box(2.42, 0.32, 1.38, 0.3, 0.2, 0.14, PAL.steelDark, { layer: 1.38 });
+  ports(s, 'assembler');
+}
+
+function generator(s: Scene): void {
+  slab(s, 2, 2, PAL.concrete, 0.12, true);
+  const finDeco: FaceDeco = (P, F) => {
+    P.vents(F, 0.08, 0.92, 0.18, 0.62, 7);
+    P.panel(F, 0.62, 0.7, 0.92, 0.9, '#1a0c06', PAL.steelDark);
+  };
+  const fireDeco: FaceDeco = (P, F) => {
+    P.vents(F, 0.08, 0.5, 0.18, 0.62, 4);
+    P.panel(F, 0.58, 0.3, 0.92, 0.82, '#1a0c06', PAL.steelDark);
+    P.poly(P.quad(F, 0.62, 0.36, 0.88, 0.76), P.grad(F(0.75, 0.76), F(0.75, 0.36), [[0, '#ffb347'], [0.6, '#ff6a1a'], [1, '#7a1d05']]));
+  };
+  // boiler house
+  s.box(0.2, 0.2, 0.12, 1.25, 1.6, 0.95, '#3c434c', { metal: true, deco: { front: fireDeco, right: finDeco, left: finDeco, back: finDeco } });
+  s.box(0.16, 0.16, 1.07, 1.33, 1.68, 0.08, PAL.orange, { layer: 1.07 });
+  // turbine drum and alternator (front-right)
+  s.cyl(1.68, 0.62, 0.12, 0.26, 0.72, PAL.steelLight, { metal: true, bands: [[0.3, PAL.steelDark], [0.7, PAL.steelDark]], cap: PAL.chrome, layer: 0.12 });
+  s.box(1.48, 1.12, 0.12, 0.42, 0.62, 0.55, PAL.teal, { metal: true, layer: 0.12, deco: { front: (P, F) => P.vents(F, 0.15, 0.85, 0.2, 0.8, 4) } });
+  // insulators on the alternator roof
+  for (const v of [1.2, 1.42, 1.64]) s.cyl(1.69, v, 0.67, 0.05, 0.2, '#e7e1d4', { cap: '#f7f2e8', layer: 0.67 });
+  // chimney
+  s.cyl(0.6, 0.6, 1.15, 0.2, 1.5, PAL.steelDark, { metal: true, bands: [[0.2, shade(PAL.steelDark, 0.6)], [0.85, PAL.orange]], cap: '#111', layer: 1.15 });
+  // coal hopper
+  s.box(0.95, 0.35, 1.15, 0.4, 0.55, 0.3, PAL.steel, { metal: true, layer: 1.15, top: '#1e1f22' });
+}
+
+function pole(s: Scene): void {
+  s.box(0.32, 0.32, 0, 0.36, 0.36, 0.1, PAL.concreteDark, { bevel: false });
+  // lattice mast
+  s.box(0.44, 0.44, 0.1, 0.12, 0.12, 2.35, '#6a5038', { bevel: false });
+  s.box(0.46, 0.2, 2.18, 0.08, 0.6, 0.08, '#5a4430', { layer: 2.18, bevel: false });
+  for (const v of [0.24, 0.68]) s.cyl(0.5, v + 0.04, 2.26, 0.04, 0.12, '#e7e1d4', { cap: '#f7f2e8', layer: 2.26 });
+  s.box(0.43, 0.43, 2.45, 0.14, 0.14, 0.05, PAL.teal, { layer: 2.45, bevel: false });
+}
+
 function inserterBase(s: Scene): void {
   s.box(0.14, 0.14, 0, 0.72, 0.72, 0.1, PAL.steelDark, { deco: { front: (P, F) => P.stripes(F, 0, 0.1, 1, 0.9, PAL.yellow, '#15171b', 5) } });
   s.cyl(0.5, 0.5, 0.1, 0.24, 0.16, PAL.steel, { metal: true, cap: PAL.steelLight });
@@ -241,6 +298,9 @@ export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
   storage: { draw: storage, maxZ: 3.1, shadowH: 2.8, anchors: { gauge: [1, 1, 0.5], lamp: [1, 1, 3.0] }, hasFront: false },
   terminal: { draw: terminal, maxZ: 2.3, shadowH: 1.1, anchors: { radar: [2.19, 2.19, 2.14], beacon: [2.6, 0.2, 2.2], lamp: [2.3, 1.6, 0.9] }, hasFront: false },
   inserter: { draw: inserterBase, maxZ: 0.5, shadowH: 0.5, anchors: {}, hasFront: false },
+  assembler: { draw: assembler, maxZ: 1.8, shadowH: 1.5, anchors: { fan1: [0.9, 0.85, 1.58], fan2: [0.9, 2.15, 1.58], lamp: [2.55, 0.42, 1.55], window: [1.5, 1.5, 0.75] }, hasFront: false },
+  generator: { draw: generator, maxZ: 2.8, shadowH: 1.4, anchors: { smoke: [0.6, 0.6, 2.7], lamp: [1.69, 1.42, 0.9], fire: [1.45, 0.95, 0.45] }, hasFront: false },
+  pole: { draw: pole, maxZ: 2.6, shadowH: 2.4, anchors: { wire: [0.5, 0.5, 2.3] }, hasFront: false },
 };
 
 /** Sprite bounds for a footprint of rotated size w×h and height maxZ. */
@@ -278,6 +338,7 @@ export function anchorOffset(kind: string, rot: Dir, name: string): [number, num
 export const AUGER_FRAMES = 8;
 export const RADAR_FRAMES = 12;
 export const ARM_FRAMES = 32;
+export const FAN_FRAMES = 6;
 
 function registerParts(atlas: AtlasBuilder): void {
   // drill auger: a vertical screw whose flights scroll upward
@@ -342,6 +403,26 @@ function registerParts(atlas: AtlasBuilder): void {
   // robotic arm, one frame per world heading
   for (let f = 0; f < ARM_FRAMES; f++) {
     atlas.add(`p_arm_${f}`, 96, 84, 48, 52, (ctx) => paintArm(new IsoPainter(ctx, 0, 0), (f / ARM_FRAMES) * Math.PI * 2));
+  }
+  // assembler roof fan blades
+  for (let f = 0; f < FAN_FRAMES; f++) {
+    atlas.add(`p_fan_${f}`, 26, 16, 13, 8, (ctx) => {
+      const P = new IsoPainter(ctx, 0, 0);
+      const [rx, ry] = P.er(0.26);
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + (f / FAN_FRAMES) * (Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.ellipse(0, 0, rx, ry, 0, a, a + 0.75);
+        ctx.closePath();
+        ctx.fillStyle = k % 2 ? '#8794a2' : '#a9b6c3';
+        ctx.fill();
+      }
+      ctx.fillStyle = '#2d333b';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 2, 1, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
   }
   // drill/press/etc status lamps
   for (const [name, color] of [['green', PAL.green], ['yellow', PAL.yellow], ['red', PAL.red], ['off', '#3a3f46']] as const) {

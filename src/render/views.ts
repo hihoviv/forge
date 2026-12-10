@@ -6,7 +6,7 @@ import type { MachineStatus } from '../sim/components';
 import { storageUsedSlots } from '../sim/transfer';
 import type { World } from '../sim/world';
 import type { AtlasBuilder } from './atlas';
-import { anchorOffset, ARM_FRAMES, armWrist, ART, AUGER_FRAMES, RADAR_FRAMES } from './art/buildings';
+import { anchorOffset, ARM_FRAMES, armWrist, ART, AUGER_FRAMES, FAN_FRAMES, RADAR_FRAMES } from './art/buildings';
 import { elev, HALF_H, isoX, isoY, Z_PX } from './iso';
 import type { Particles } from './particles';
 
@@ -20,7 +20,7 @@ export interface FrameCtx {
   lights: Container;
 }
 
-const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting', 'green' | 'yellow' | 'red' | 'off'> = {
+const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting' | 'unconnected', 'green' | 'yellow' | 'red' | 'off'> = {
   working: 'green',
   no_recipe: 'yellow',
   starved: 'yellow',
@@ -28,6 +28,8 @@ const LAMP: Record<MachineStatus | 'no_source' | 'no_target' | 'waiting', 'green
   waiting: 'yellow',
   no_source: 'yellow',
   no_fuel: 'red',
+  no_power: 'red',
+  unconnected: 'red',
   blocked: 'red',
   no_target: 'red',
   depleted: 'red',
@@ -46,6 +48,7 @@ export class BuildingView {
   private base: Sprite;
   private front?: Sprite;
   private part?: Sprite;
+  private part2?: Sprite;
   private held?: Sprite;
   private lamp?: Sprite;
   private glows: { s: Sprite; kind: 'lamp' | 'mouth' | 'beacon' | 'window'; ox: number; oy: number }[] = [];
@@ -102,6 +105,19 @@ export class BuildingView {
       this.held.anchor.set(0.5, 0.65);
       this.held.visible = false;
       this.root.addChild(this.held);
+    } else if (t.kind === 'assembler') {
+      this.part = mk(atlas, 'p_fan_0');
+      this.part2 = mk(atlas, 'p_fan_0');
+      const [ax, ay] = off('fan1');
+      const [bx, by] = off('fan2');
+      this.part.position.set(ax, ay);
+      this.part2.position.set(bx, by);
+      this.root.addChild(this.part, this.part2);
+      const [wx, wy] = off('window');
+      this.addGlow('window', wx, wy, 0x5fe3d6, 0.9);
+    } else if (t.kind === 'generator') {
+      const [fx, fy] = off('fire');
+      this.addGlow('mouth', fx, fy, 0xff7a24, 0.5);
     } else if (t.kind === 'storage') {
       this.gauge = new Sprite(Texture.WHITE);
       this.gauge.anchor.set(0.5, 1);
@@ -207,6 +223,23 @@ export class BuildingView {
         }
         this.lastRamZ = z;
       }
+    } else if (this.kind === 'assembler') {
+      const c = w.crafters.get(e)!;
+      status = c.status;
+      working = c.status === 'working';
+      if (working) this.phase += f.simDt * c.power;
+      const fi = Math.floor(this.phase * 14) % FAN_FRAMES;
+      this.part!.texture = this.atlas.tex(`p_fan_${fi}`);
+      this.part2!.texture = this.atlas.tex(`p_fan_${(fi + 3) % FAN_FRAMES}`);
+    } else if (this.kind === 'generator') {
+      const g = w.generators.get(e)!;
+      status = g.status === 'idle' ? 'waiting' : g.status;
+      working = g.status === 'working';
+      const load = g.loadKW / BUILDING.generator.generator!.maxKW;
+      if (working && Math.random() < f.simDt * (1 + 4 * load)) {
+        const [ox, oy] = anchorOffset('generator', this.rot, 'smoke');
+        f.particles.smoke(sx + ox, sy + oy, 0x6a6d72, 0.45, 3.2);
+      }
     } else if (this.kind === 'terminal') {
       this.phase += f.dt;
       this.part!.texture = this.atlas.tex(`p_radar_${Math.floor(this.phase * 4) % RADAR_FRAMES}`);
@@ -241,7 +274,7 @@ export class BuildingView {
       } else if (g.kind === 'beacon') {
         g.s.alpha = (Math.sin(f.time * 3.2) > 0.6 ? 1 : 0.1) * (0.4 + 0.6 * f.night);
       } else if (g.kind === 'window') {
-        g.s.alpha = 0.9 * f.night;
+        g.s.alpha = this.kind === 'assembler' ? (working ? 0.25 + 0.65 * f.night : 0.1 * f.night) : 0.9 * f.night;
       }
     }
   }

@@ -8,7 +8,7 @@ export interface PortDef {
   dir: Dir;
 }
 
-export type BuildingCategory = 'logistics' | 'extraction' | 'production' | 'storage';
+export type BuildingCategory = 'logistics' | 'extraction' | 'production' | 'power' | 'storage';
 
 export interface BuildingDef {
   id: string;
@@ -25,7 +25,12 @@ export interface BuildingDef {
   /** accepts items from belts on any side (storage, terminal) */
   acceptsAnySide?: boolean;
   drill?: { miningTime: number; outCap: number };
-  crafter?: { categories: string[]; speed: number; powerKW: number; fuelSlots: number; outCap: number };
+  /** `electric` crafters draw powerKW from the grid instead of burning fuel */
+  crafter?: { categories: string[]; speed: number; powerKW: number; fuelSlots: number; outCap: number; electric?: boolean };
+  /** burns fuel to supply up to maxKW to its electric network */
+  generator?: { maxKW: number; fuelSlots: number };
+  /** connects to other poles within `reach` tiles; powers buildings overlapping its (2·supply+1)² area */
+  pole?: { reach: number; supply: number };
   storage?: { slots: number };
   belt?: { speed: number };
   inserter?: { swingTime: number };
@@ -106,6 +111,52 @@ export const BUILDINGS: BuildingDef[] = [
     ],
     outputs: [{ x: 1, y: 1, dir: 0 }],
     crafter: { categories: ['pressing'], speed: 1, powerKW: 75, fuelSlots: 5, outCap: 10 },
+  },
+  {
+    id: 'assembler',
+    name: 'Assembly Plant',
+    category: 'production',
+    w: 3,
+    h: 3,
+    cost: 1600,
+    hotkey: '0',
+    description: 'Electric. Assembles components (circuits, motors, frames, displays) from up to three ingredients. Draws 150 kW from a powered pole.',
+    inputs: [
+      { x: 0, y: 0, dir: 2 },
+      { x: 0, y: 2, dir: 2 },
+      { x: 1, y: 0, dir: 3 },
+      { x: 1, y: 2, dir: 1 },
+    ],
+    outputs: [{ x: 2, y: 1, dir: 0 }],
+    crafter: { categories: ['assembly'], speed: 1, powerKW: 150, fuelSlots: 0, outCap: 10, electric: true },
+  },
+  {
+    id: 'generator',
+    name: 'Coal Generator',
+    category: 'power',
+    w: 2,
+    h: 2,
+    cost: 1800,
+    hotkey: '8',
+    description: 'Burns coal to supply up to 900 kW to its power network. Burns only what the network draws. Accepts fuel on every side.',
+    inputs: [],
+    outputs: [],
+    acceptsAnySide: true,
+    generator: { maxKW: 900, fuelSlots: 10 },
+    chimney: true,
+  },
+  {
+    id: 'pole',
+    name: 'Power Pole',
+    category: 'power',
+    w: 1,
+    h: 1,
+    cost: 60,
+    hotkey: '9',
+    description: 'Wires automatically to poles within 9 tiles. Powers generators and electric machines that overlap its 7×7 supply area.',
+    inputs: [],
+    outputs: [],
+    pole: { reach: 9, supply: 3 },
   },
   {
     id: 'storage',

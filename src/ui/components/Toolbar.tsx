@@ -8,6 +8,7 @@ const CATS: [string, string][] = [
   ['logistics', 'Logistics'],
   ['extraction', 'Extraction'],
   ['production', 'Production'],
+  ['power', 'Power'],
   ['storage', 'Storage & Trade'],
 ];
 

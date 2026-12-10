@@ -119,6 +119,24 @@ export function paintItem(ctx: CanvasRenderingContext2D, it: ItemDef, k = 1): vo
       }
       break;
     }
+    case 'circuit':
+      P.box(-0.2, -0.16, 0, 0.4, 0.32, 0.04, it.color, { top: shade(it.color, 1.15) });
+      for (const [a, b] of [[-0.12, 0.1], [0.0, 0.12], [0.1, -0.06]] as const) P.line(P.p(a, -0.12, 0.045), P.p(b, 0.12, 0.045), it.color2, 0.9);
+      P.box(-0.06, -0.06, 0.04, 0.12, 0.12, 0.04, '#1b1d21');
+      break;
+    case 'motor':
+      P.cyl(0, 0, 0, 0.17, 0.26, it.color, { metal: true, bands: [[0.25, it.color2], [0.5, it.color2], [0.75, it.color2]], cap: '#b9c4ce' });
+      P.cyl(0, 0, 0.26, 0.04, 0.08, '#d5dce3', { metal: true });
+      break;
+    case 'frame':
+      for (const [x, y] of [[-0.2, -0.2], [0.14, -0.2], [-0.2, 0.14], [0.14, 0.14]] as const) P.box(x, y, 0, 0.06, 0.06, 0.24, it.color, { metal: true });
+      P.box(-0.2, -0.2, 0.2, 0.4, 0.4, 0.05, it.color, { metal: true, top: shade(it.color, 1.2) });
+      P.box(-0.12, -0.12, 0, 0.24, 0.24, 0.08, it.color2);
+      break;
+    case 'panel':
+      P.box(-0.22, -0.16, 0, 0.44, 0.32, 0.06, it.color, { metal: true, top: it.color2 });
+      P.line(P.p(-0.15, -0.1, 0.061), P.p(0.1, 0.08, 0.061), 'rgba(255,255,255,0.8)', 0.7);
+      break;
   }
   ctx.restore();
 }

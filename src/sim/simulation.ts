@@ -2,12 +2,14 @@ import { MILESTONES } from '../data/milestones';
 import { MAX_TICKS_PER_FRAME, TICK_RATE } from './constants';
 import { beltSecond, beltSystem } from './systems/belts';
 import { inserterSystem } from './systems/inserters';
+import { powerSecond, powerSystem } from './systems/power';
 import { crafterSystem, drillSystem, machineSecond, outputSystem } from './systems/machines';
 import type { World } from './world';
 
 /** One fixed-timestep tick of the whole factory. Pure function of world state. */
 export function tickWorld(w: World): void {
   drillSystem(w);
+  powerSystem(w);
   crafterSystem(w);
   outputSystem(w);
   inserterSystem(w);
@@ -16,6 +18,7 @@ export function tickWorld(w: World): void {
   if (w.tick % TICK_RATE === 0) {
     beltSecond(w);
     machineSecond(w, TICK_RATE);
+    powerSecond(w, TICK_RATE);
     w.stats.roll(w.mode === 'sandbox' ? 0 : w.credits);
     checkMilestones(w);
   }

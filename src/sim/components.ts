@@ -33,7 +33,7 @@ export interface BeltC {
   blocked: number;
 }
 
-export type MachineStatus = 'working' | 'no_recipe' | 'starved' | 'no_fuel' | 'blocked' | 'depleted' | 'idle';
+export type MachineStatus = 'working' | 'no_recipe' | 'starved' | 'no_fuel' | 'no_power' | 'blocked' | 'depleted' | 'idle';
 
 export interface UtilTracker {
   acc: number;
@@ -60,6 +60,8 @@ export interface CrafterC {
   crafted: number;
   outCursor: number;
   util: UtilTracker;
+  /** electric crafters: fraction of demanded power received this tick (0..1) */
+  power: number;
 }
 
 export interface DrillC {
@@ -94,3 +96,21 @@ export interface SellerC {
 }
 
 export const newUtil = (): UtilTracker => ({ acc: 0, hist: [] });
+
+export interface GeneratorC {
+  fuelItem: string | null;
+  fuelCount: number;
+  /** joules left from the fuel item currently burning */
+  energy: number;
+  /** kW delivered this tick */
+  loadKW: number;
+  status: 'working' | 'idle' | 'no_fuel' | 'unconnected';
+  /** total energy supplied, joules */
+  supplied: number;
+  util: UtilTracker;
+}
+
+export interface PoleC {
+  /** network index into World.power.networks (-1 = none) */
+  net: number;
+}

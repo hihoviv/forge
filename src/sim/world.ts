@@ -4,7 +4,8 @@ import { BUILDING } from '../data/buildings';
 import { ITEM } from '../data/items';
 import { RECIPE } from '../data/recipes';
 import { RESOURCE_BY_INDEX } from '../data/resources';
-import type { BeltC, CrafterC, DrillC, InserterC, SellerC, StorageC, Transform } from './components';
+import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, StorageC, Transform } from './components';
+import type { PowerState } from './systems/power';
 import { newUtil } from './components';
 import { DAY_TICKS, EXPLORE_RADIUS, H_MOUNTAIN, H_WATER, LEVEL_COST, STARTING_CREDITS, TICK_RATE, TREE_CLEAR_COST } from './constants';
 import { footprint, worldPorts } from './geometry';
@@ -22,7 +23,8 @@ export type WorldEvent =
   | { type: 'resource'; tile: number }
   | { type: 'terrain'; x0: number; y0: number; x1: number; y1: number }
   | { type: 'notify'; level: 'info' | 'warn' | 'good'; text: string; x?: number; y?: number }
-  | { type: 'milestone'; id: string };
+  | { type: 'milestone'; id: string }
+  | { type: 'power' };
 
 export interface PlacementCheck {
   ok: boolean;
@@ -54,6 +56,8 @@ export class World {
   readonly storages = this.reg.store<StorageC>('storage');
   readonly inserters = this.reg.store<InserterC>('inserter');
   readonly sellers = this.reg.store<SellerC>('seller');
+  readonly generators = this.reg.store<GeneratorC>('generator');
+  readonly poles = this.reg.store<PoleC>('pole');
 
   credits: number;
   tick = 0;
@@ -65,6 +69,9 @@ export class World {
   /** belts in downstream-first processing order */
   beltOrder: Entity[] = [];
   topologyDirty = true;
+  /** electric networks, rebuilt when poles or powered buildings change */
+  power: PowerState = { networks: [], netOf: new Map(), wires: [] };
+  powerDirty = true;
 
   private listeners: ((e: WorldEvent) => void)[] = [];
 
@@ -230,7 +237,17 @@ export class World {
         crafted: 0,
         outCursor: 0,
         util: newUtil(),
+        power: 0,
       });
+      if (def.crafter.electric) this.powerDirty = true;
+    }
+    if (def.generator) {
+      this.generators.set(e, { fuelItem: null, fuelCount: 0, energy: 0, loadKW: 0, status: 'unconnected', supplied: 0, util: newUtil() });
+      this.powerDirty = true;
+    }
+    if (def.pole) {
+      this.poles.set(e, { net: -1 });
+      this.powerDirty = true;
     }
     if (def.drill) this.drills.set(e, { progress: 0, out: [], cursor: 0, status: 'working', mined: 0, util: newUtil() });
     if (def.storage) this.storages.set(e, { items: {} });
@@ -285,6 +302,8 @@ export class World {
     }
     const d = this.drills.get(e);
     if (d) for (const it of d.out) add(it, 1);
+    const g = this.generators.get(e);
+    if (g?.fuelItem) add(g.fuelItem, g.fuelCount);
     const s = this.storages.get(e);
     if (s) for (const [k, n] of Object.entries(s.items)) add(k, n);
     const ins = this.inserters.get(e);
@@ -305,6 +324,7 @@ export class World {
     const { kind, x, y, w, h } = t;
     this.reg.destroy(e);
     this.topologyDirty = true;
+    this.powerDirty = true;
     this.emit({ type: 'removed', e, kind, x, y, w, h });
     return true;
   }
@@ -331,6 +351,7 @@ export class World {
     const ins = this.inserters.get(e);
     if (ins) ins.dir = rot;
     this.topologyDirty = true;
+    this.powerDirty = true;
     this.emit({ type: 'changed', e });
     return true;
   }

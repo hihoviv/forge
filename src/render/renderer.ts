@@ -6,7 +6,8 @@ import type { Simulation } from '../sim/simulation';
 import type { World, WorldEvent } from '../sim/world';
 import { AtlasBuilder } from './atlas';
 import { BELT_FRAMES, beltItemPos, registerBeltArt } from './art/belts';
-import { ART, registerBuildingArt } from './art/buildings';
+import { anchorOffset, ART, registerBuildingArt } from './art/buildings';
+import { poleLinked } from '../sim/systems/power';
 import { registerFxArt } from './art/fx';
 import { registerItemArt } from './art/items';
 import { registerTerrainArt } from './art/terrain';
@@ -33,7 +34,7 @@ export interface PreviewSpec {
   showPorts: boolean;
 }
 
-export type OverlayMode = 'none' | 'logistics' | 'status';
+export type OverlayMode = 'none' | 'logistics' | 'status' | 'power';
 
 let sharedAtlas: AtlasBuilder | null = null;
 
@@ -65,6 +66,9 @@ export class GameRenderer {
   readonly itemLayer = new Container();
   readonly shadows = new Graphics();
   readonly objects = new Container({ sortableChildren: true });
+  readonly wires = new Graphics();
+  readonly overlayGfx = new Graphics();
+  private wiresDirty = true;
   readonly particleLayer = new Container();
   readonly fog = new Container();
   readonly lights = new Container();
@@ -104,8 +108,8 @@ export class GameRenderer {
   ) {
     this.camera = new Camera(world.size);
     this.camera.centerOnTile(world.terrain.spawnX, world.terrain.spawnY, true);
-    this.worldRoot.addChild(this.ground, this.beltLayer, this.itemLayer, this.shadows, this.objects, this.particleLayer, this.fog);
-    this.cameraRoot.addChild(this.worldRoot, this.lights, this.overlay);
+    this.worldRoot.addChild(this.ground, this.beltLayer, this.itemLayer, this.shadows, this.objects, this.wires, this.particleLayer, this.fog);
+    this.cameraRoot.addChild(this.worldRoot, this.lights, this.overlay, this.overlayGfx);
     app.stage.addChild(this.cameraRoot);
     this.terrain = new TerrainLayer(world, atlas, this.ground, this.objects, this.fog);
     this.particles = new Particles(this.particleLayer, atlas.tex('puff'), atlas.tex('spark'));
@@ -177,12 +181,16 @@ export class GameRenderer {
           }
         }
         break;
+      case 'power':
+        this.wiresDirty = true;
+        break;
       case 'trees':
         for (const i of ev.tiles) this.terrain.removeTree(i);
         this.shadowDirty = true;
         break;
       case 'terrain':
         this.terrain.markGroundRect(ev.x0, ev.y0, ev.x1, ev.y1);
+        this.wiresDirty = true;
         this.shadowDirty = true;
         break;
       case 'explored':
@@ -302,6 +310,7 @@ export class GameRenderer {
 
     this.lights.alpha = 1;
     this.particles.update(dt);
+    if (this.wiresDirty) this.drawWires();
     this.drawOverlay();
     this.frameMs = this.frameMs * 0.9 + (performance.now() - t0) * 0.1;
     if (dt > 0) this.fps = this.fps * 0.95 + (1 / dt) * 0.05;
@@ -404,8 +413,43 @@ export class GameRenderer {
     }
   }
 
+  /** screen position of a pole's wire attachment point */
+  private wirePoint(e: Entity): [number, number] {
+    const t = this.world.tf.get(e)!;
+    const [ox, oy] = anchorOffset(t.kind, t.rot, 'wire');
+    return [isoX(t.x, t.y) + ox, isoY(t.x, t.y) - elev(this.world.heightAt(t.x, t.y)) + oy];
+  }
+
+  private catenary(g: Graphics, a: [number, number], b: [number, number], sagK = 0.12): void {
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const sag = Math.min(26, len * sagK);
+    g.moveTo(a[0], a[1]);
+    for (let i = 1; i <= 12; i++) {
+      const t = i / 12;
+      g.lineTo(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + sag * 4 * t * (1 - t));
+    }
+  }
+
+  private drawWires(): void {
+    this.wiresDirty = false;
+    const g = this.wires;
+    g.clear();
+    for (const [a, b] of this.world.power.wires) {
+      if (!this.world.tf.has(a) || !this.world.tf.has(b)) continue;
+      const pa = this.wirePoint(a), pb = this.wirePoint(b);
+      for (const off of [-3, 3]) this.catenary(g, [pa[0] + off, pa[1] + 1], [pb[0] + off, pb[1] + 1]);
+    }
+    g.stroke({ width: 0.9, color: 0x15181c, alpha: 0.85 });
+  }
+
+  private supplyArea(x: number, y: number, kind: string, tint: number, alpha: number): void {
+    const s = BUILDING[kind].pole!.supply;
+    for (let dy = -s; dy <= s; dy++) for (let dx = -s; dx <= s; dx++) if (this.world.inBounds(x + dx, y + dy)) this.tileOv('tile_fill', x + dx, y + dy, tint, alpha);
+  }
+
   private drawOverlay(): void {
     this.overlayUsed = 0;
+    this.overlayGfx.clear();
     const pv = this.preview;
     const w = this.world;
     // logistics / status overlays
@@ -421,11 +465,42 @@ export class GameRenderer {
     } else if (this.overlayMode === 'status') {
       for (const [e, t] of w.tf.entries()) {
         if (t.kind === 'belt') continue;
-        const st = w.crafters.get(e)?.status ?? w.drills.get(e)?.status ?? w.inserters.get(e)?.status;
+        const st = w.crafters.get(e)?.status ?? w.drills.get(e)?.status ?? w.inserters.get(e)?.status ?? w.generators.get(e)?.status;
         if (!st) continue;
-        const tint = st === 'working' ? 0x46d17d : st === 'blocked' || st === 'no_fuel' || st === 'depleted' || st === 'no_target' ? 0xe5484d : 0xf2c14e;
+        const tint = st === 'working' ? 0x46d17d : st === 'blocked' || st === 'no_fuel' || st === 'no_power' || st === 'unconnected' || st === 'depleted' || st === 'no_target' ? 0xe5484d : 0xf2c14e;
         for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_fill', t.x + dx, t.y + dy, tint, 0.4);
       }
+    }
+    const ghostKind = pv.ghosts[0]?.kind;
+    const powerView = this.overlayMode === 'power' || ghostKind === 'pole' || ghostKind === 'generator' || ghostKind === 'assembler' || (pv.selected && w.poles.has(pv.selected));
+    if (powerView) {
+      for (const [e] of w.poles.entries()) {
+        const t = w.tf.get(e)!;
+        if (!this.terrain.isTileVisible(t.x, t.y)) continue;
+        const n = w.power.networks[w.power.netOf.get(e) ?? -1];
+        const tint = !n || n.capacityKW === 0 ? 0xe5484d : n.satisfaction < 1 ? 0xf2c14e : 0x2ec4b6;
+        this.supplyArea(t.x, t.y, t.kind, tint, 0.1);
+      }
+      for (const [e, t] of w.tf.entries()) {
+        const electric = BUILDING[t.kind].crafter?.electric || w.generators.has(e);
+        if (!electric) continue;
+        const ok = w.power.netOf.has(e);
+        for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.tileOv('tile_line', t.x + dx, t.y + dy, ok ? 0x2ec4b6 : 0xe5484d, 0.7);
+      }
+    }
+    // pole ghost: preview supply area and the wires it would make
+    if (ghostKind === 'pole') {
+      const gh = pv.ghosts[pv.ghosts.length - 1];
+      this.supplyArea(gh.x, gh.y, 'pole', 0x7dffb0, 0.16);
+      const reach = BUILDING.pole.pole!.reach;
+      const [ox, oy] = anchorOffset('pole', gh.rot, 'wire');
+      const pa: [number, number] = [isoX(gh.x, gh.y) + ox, isoY(gh.x, gh.y) - elev(w.heightAt(gh.x, gh.y)) + oy];
+      for (const [e] of w.poles.entries()) {
+        const t = w.tf.get(e)!;
+        if (!poleLinked(gh.x, gh.y, t.x, t.y, reach)) continue;
+        this.catenary(this.overlayGfx, pa, this.wirePoint(e));
+      }
+      this.overlayGfx.stroke({ width: 1.5, color: 0x7dffb0, alpha: 0.85 });
     }
     if (pv.hover) this.tileOv('tile_line', pv.hover.x, pv.hover.y, 0xffffff, 0.45);
     for (const e of pv.demolish) {

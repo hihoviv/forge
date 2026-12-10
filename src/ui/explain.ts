@@ -22,8 +22,11 @@ export function explain(w: World, e: Entity): Explanation {
   if (c) {
     const r = c.recipe ? RECIPE[c.recipe] : null;
     switch (c.status) {
-      case 'working':
+      case 'working': {
+        if (def.crafter?.electric && c.working && c.power < 0.999)
+          return { label: 'Low power', tone: 'warn', detail: `Producing ${r?.name} at ${Math.round(c.power * 100)}% speed — its network demands more than its generators can supply. Add generators or fuel.` };
         return { label: 'Working', tone: 'good', detail: `Producing ${r?.name}.` };
+      }
       case 'no_recipe':
         return c.auto
           ? { label: 'Idle', tone: 'idle', detail: 'Waiting for ore. The furnace selects its recipe from the first ore delivered to an input port (orange).' }
@@ -34,6 +37,12 @@ export function explain(w: World, e: Entity): Explanation {
           tone: 'warn',
           detail: `Missing ${c.missing.map((m) => `${r!.inputs.find((s) => s.item === m)!.amount}× ${itemName(m)}`).join(', ')} for the next cycle. Feed it by belt into an orange input port, or with a Robotic Arm.`,
         };
+      case 'no_power': {
+        const n = w.power.netOf.get(e);
+        if (n === undefined)
+          return { label: 'Not connected', tone: 'bad', detail: 'No Power Pole supply area covers this machine. Place a pole (key 9) within 3 tiles and wire it to a generator.' };
+        return { label: 'No power', tone: 'bad', detail: 'Its network has no fuelled generator. Deliver coal to a Coal Generator on this network.' };
+      }
       case 'no_fuel':
         return { label: 'No fuel', tone: 'bad', detail: `The firebox is empty. Deliver Coal (it burns ${def.crafter!.powerKW} kW). Coal can share the ore belt or arrive through the second input port.` };
       case 'blocked':
@@ -54,6 +63,28 @@ export function explain(w: World, e: Entity): Explanation {
       default:
         return { label: d.status, tone: 'idle', detail: '' };
     }
+  }
+  const g = w.generators.get(e);
+  if (g) {
+    const max = def.generator!.maxKW;
+    switch (g.status) {
+      case 'working':
+        return { label: 'Generating', tone: 'good', detail: `Supplying ${Math.round(g.loadKW)} of ${max} kW. Fuel burns only for the power actually drawn.` };
+      case 'idle':
+        return { label: 'Standby', tone: 'idle', detail: 'Fuelled and connected, but nothing on its network is drawing power.' };
+      case 'no_fuel':
+        return { label: 'No fuel', tone: 'bad', detail: 'Deliver Coal by belt into any side or with a Robotic Arm.' };
+      case 'unconnected':
+        return { label: 'Not connected', tone: 'bad', detail: 'Place a Power Pole (key 9) so that its 7×7 supply area overlaps this generator.' };
+    }
+  }
+  if (w.poles.has(e)) {
+    const n = w.power.networks[w.power.netOf.get(e) ?? -1];
+    if (!n) return { label: '', tone: 'idle', detail: '' };
+    if (!n.generators.length) return { label: 'No generator', tone: 'warn', detail: 'This network has no generator. Wire it to a pole near a Coal Generator.' };
+    if (n.capacityKW === 0) return { label: 'Dark', tone: 'bad', detail: 'All generators on this network are out of fuel.' };
+    if (n.satisfaction < 0.999) return { label: 'Overloaded', tone: 'warn', detail: `Demand ${Math.round(n.demandKW)} kW exceeds capacity ${Math.round(n.capacityKW)} kW — machines run at ${Math.round(n.satisfaction * 100)}%.` };
+    return { label: 'Energised', tone: 'good', detail: `${n.poles.length} poles · ${n.consumers.length} machines · ${n.generators.length} generators.` };
   }
   const ins = w.inserters.get(e);
   if (ins) {

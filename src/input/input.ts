@@ -236,6 +236,9 @@ export class Input {
       case 'o':
         g.setOverlay('status');
         break;
+      case 'g':
+        g.setOverlay('power');
+        break;
       case 'f3':
         e.preventDefault();
         g.showPerf = !g.showPerf;

@@ -21,5 +21,9 @@ export const MILESTONES: MilestoneDef[] = [
   { id: 'm_copper', title: 'Conductive', hint: 'Smelt 100 copper ingots.', goal: { type: 'produced', item: 'copper_ingot', count: 100 }, reward: 1500 },
   { id: 'm_gears', title: 'Gear Train', hint: 'Produce 50 iron gears.', goal: { type: 'produced', item: 'iron_gear', count: 50 }, reward: 2500 },
   { id: 'm_steel', title: 'Forged in Fire', hint: 'Produce 25 steel ingots.', goal: { type: 'produced', item: 'steel_ingot', count: 25 }, reward: 3000 },
+  { id: 'm_power', title: 'Spark of Industry', hint: 'Build a Coal Generator (key 8) and wire it with Power Poles (key 9).', goal: { type: 'built', building: 'generator', count: 1 }, reward: 1500 },
+  { id: 'm_circuit', title: 'Integrated', hint: 'Assemble 50 circuit boards in an Assembly Plant (key 0).', goal: { type: 'produced', item: 'circuit', count: 50 }, reward: 4000 },
   { id: 'm_sell25k', title: 'Industrial Concern', hint: 'Earn 25,000 credits from shipments.', goal: { type: 'sold', amount: 25000 }, reward: 5000 },
+  { id: 'm_motor', title: 'Prime Mover', hint: 'Assemble 25 electric motors.', goal: { type: 'produced', item: 'motor', count: 25 }, reward: 6000 },
+  { id: 'm_display', title: 'High Technology', hint: 'Assemble 10 display panels.', goal: { type: 'produced', item: 'display', count: 10 }, reward: 10000 },
 ];

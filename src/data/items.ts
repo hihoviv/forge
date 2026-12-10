@@ -1,5 +1,5 @@
 /** Item definitions. All gameplay behaviour keys off these records — no per-item code paths. */
-export type ItemShape = 'ore' | 'coal' | 'powder' | 'ingot' | 'plate' | 'gear' | 'brick' | 'glass' | 'wire' | 'crystal';
+export type ItemShape = 'ore' | 'coal' | 'powder' | 'ingot' | 'plate' | 'gear' | 'brick' | 'glass' | 'wire' | 'crystal' | 'circuit' | 'motor' | 'frame' | 'panel';
 
 export interface ItemDef {
   id: string;
@@ -41,6 +41,10 @@ export const ITEMS: ItemDef[] = [
   { id: 'steel_plate', name: 'Steel Plate', shape: 'plate', color: '#5f6d7c', color2: '#b0bfcc', stack: 100, price: 32, description: 'Hardened load-bearing plate.' },
   { id: 'aluminum_sheet', name: 'Aluminium Sheet', shape: 'plate', color: '#bfc7d0', color2: '#f2f5f8', stack: 100, price: 19, description: 'Lightweight panel sheet.' },
   { id: 'iron_gear', name: 'Iron Gear', shape: 'gear', color: '#7f8992', color2: '#c4ccd4', stack: 100, price: 20, description: 'Stamped drive gear. Two iron plates.' },
+  { id: 'circuit', name: 'Circuit Board', shape: 'circuit', color: '#2f7d4f', color2: '#d9b25a', stack: 100, price: 42, description: 'Etched control board. Iron plate substrate, copper traces.' },
+  { id: 'motor', name: 'Electric Motor', shape: 'motor', color: '#4f5b68', color2: '#d48448', stack: 50, price: 78, description: 'Wound stator around a geared shaft.' },
+  { id: 'frame', name: 'Reinforced Frame', shape: 'frame', color: '#7d8a96', color2: '#a5765a', stack: 50, price: 74, description: 'Brick-ballasted structural frame.' },
+  { id: 'display', name: 'Display Panel', shape: 'panel', color: '#2b3a48', color2: '#7fe0e8', stack: 50, price: 150, description: 'Glass display on an aluminium chassis, driven by a circuit board.' },
   { id: 'copper_wire', name: 'Copper Wire', shape: 'wire', color: '#d48448', color2: '#f7c08f', stack: 200, price: 3, description: 'Drawn conductor wire.' },
 ];
 

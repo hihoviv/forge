@@ -73,6 +73,16 @@ export function acceptItem(w: World, e: Entity, item: string, simulate: boolean)
   if (c) return crafterAccept(w, e, c, item, simulate);
   const s = w.storages.get(e);
   if (s) return storageAccept(w, e, s, item, simulate);
+  const g = w.generators.get(e);
+  if (g) {
+    const slots = BUILDING[w.tf.get(e)!.kind].generator!.fuelSlots;
+    if (!ITEM[item]?.fuel || g.fuelCount >= slots || (g.fuelItem !== null && g.fuelItem !== item)) return false;
+    if (!simulate) {
+      g.fuelItem = item;
+      g.fuelCount++;
+    }
+    return true;
+  }
   const sel = w.sellers.get(e);
   if (sel) {
     const price = w.itemPrice(item);

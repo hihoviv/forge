@@ -6,7 +6,7 @@ export interface Stack {
 export interface RecipeDef {
   id: string;
   name: string;
-  category: 'smelting' | 'pressing';
+  category: 'smelting' | 'pressing' | 'assembly';
   /** seconds at crafting speed 1 */
   time: number;
   inputs: Stack[];
@@ -37,6 +37,11 @@ export const RECIPES: RecipeDef[] = [
   r('press_aluminum_sheet', 'Aluminium Sheet', 'pressing', 2, [['aluminum_ingot', 1]], [['aluminum_sheet', 1]]),
   r('press_gear', 'Iron Gear', 'pressing', 2.5, [['iron_plate', 2]], [['iron_gear', 1]]),
   r('press_wire', 'Copper Wire', 'pressing', 1.5, [['copper_ingot', 1]], [['copper_wire', 2]]),
+
+  r('asm_circuit', 'Circuit Board', 'assembly', 4, [['iron_plate', 1], ['copper_wire', 3]], [['circuit', 1]]),
+  r('asm_motor', 'Electric Motor', 'assembly', 6, [['iron_gear', 1], ['iron_plate', 1], ['copper_wire', 4]], [['motor', 1]]),
+  r('asm_frame', 'Reinforced Frame', 'assembly', 6, [['iron_plate', 4], ['stone_brick', 2]], [['frame', 1]]),
+  r('asm_display', 'Display Panel', 'assembly', 8, [['glass', 1], ['circuit', 1], ['aluminum_sheet', 1]], [['display', 1]]),
 ];
 
 export const RECIPE: Record<string, RecipeDef> = Object.fromEntries(RECIPES.map((x) => [x.id, x]));
