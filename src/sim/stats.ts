@@ -33,21 +33,48 @@ export class Stats {
   revenueTotal = 0;
   expenseTotal = 0;
 
+  /** material flow edges "from>to" for the current second, plus the last 60 one-second buckets */
+  private flowCur = new Map<string, number>();
+  private flowHist: Map<string, number>[] = [];
+
+  /** Record `n` units moving along a material edge (an item into a product, or into a sink like @market). */
+  flow(from: string, to: string, n: number): void {
+    const k = `${from}>${to}`;
+    this.flowCur.set(k, (this.flowCur.get(k) ?? 0) + n);
+  }
+
+  /** Material edges in units per minute over the last 60 recorded seconds. */
+  flowRates(): { from: string; to: string; perMin: number }[] {
+    const n = this.flowHist.length;
+    if (!n) return [];
+    const sum = new Map<string, number>();
+    for (const b of this.flowHist) for (const [k, v] of b) sum.set(k, (sum.get(k) ?? 0) + v);
+    const out: { from: string; to: string; perMin: number }[] = [];
+    for (const [k, v] of sum) {
+      if (v <= 0) continue;
+      const [from, to] = k.split('>');
+      out.push({ from, to, perMin: (v * 60) / n });
+    }
+    return out;
+  }
+
   produced(item: string, n = 1): void {
     this.curProd.set(item, (this.curProd.get(item) ?? 0) + n);
     this.producedTotal[item] = (this.producedTotal[item] ?? 0) + n;
   }
-  consumed(item: string, n = 1): void {
+  consumed(item: string, n = 1, into = '@other'): void {
+    this.flow(item, into, n);
     this.curCons.set(item, (this.curCons.get(item) ?? 0) + n);
     this.consumedTotal[item] = (this.consumedTotal[item] ?? 0) + n;
   }
   /** reverse a consumption (an abandoned craft returns its ingredients) */
-  unconsumed(item: string, n = 1): void {
+  unconsumed(item: string, n = 1, into = '@other'): void {
+    this.flow(item, into, -n);
     this.curCons.set(item, (this.curCons.get(item) ?? 0) - n);
     this.consumedTotal[item] = (this.consumedTotal[item] ?? 0) - n;
   }
-  sold(item: string, n: number, value: number): void {
-    this.consumed(item, n);
+  sold(item: string, n: number, value: number, into = '@market'): void {
+    this.consumed(item, n, into);
     this.soldTotal[item] = (this.soldTotal[item] ?? 0) + n;
     this.soldValue[item] = (this.soldValue[item] ?? 0) + value;
     this.curRevenue += value;
@@ -90,6 +117,9 @@ export class Stats {
     this.creditsHist[this.head] = credits;
     this.revenueHist[this.head] = this.curRevenue;
     this.expenseHist[this.head] = this.curExpense;
+    this.flowHist.push(this.flowCur);
+    if (this.flowHist.length > 60) this.flowHist.shift();
+    this.flowCur = new Map();
     this.curProd.clear();
     this.curCons.clear();
     this.curRevenue = 0;

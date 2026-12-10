@@ -61,6 +61,7 @@ export function drillSystem(w: World): void {
         d.out.push(item);
         d.mined++;
         w.stats.produced(item, 1);
+        w.stats.flow('@mine', item, 1);
       }
       d.cursor = (d.cursor + 1) % n;
     }
@@ -95,7 +96,7 @@ export function crafterSystem(w: World): void {
       }
       for (const s of recipe.inputs) {
         c.inputs[s.item] -= s.amount;
-        w.stats.consumed(s.item, s.amount);
+        w.stats.consumed(s.item, s.amount, recipe.outputs[0].item);
       }
       c.working = true;
       c.progress = 0;
@@ -123,7 +124,7 @@ export function crafterSystem(w: World): void {
       if (c.fuelItem && c.fuelCount > 0) {
         c.fuelCount--;
         c.energy += ITEM[c.fuelItem].fuel!;
-        w.stats.consumed(c.fuelItem, 1);
+        w.stats.consumed(c.fuelItem, 1, '@fuel');
         if (c.fuelCount === 0) c.fuelItem = null;
       }
     }

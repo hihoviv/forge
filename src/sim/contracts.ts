@@ -102,7 +102,7 @@ export function contractDeliver(w: World, item: string, simulate: boolean): bool
   if (!a) return false;
   if (simulate) return true;
   a.delivered++;
-  w.stats.sold(item, 1, 0);
+  w.stats.sold(item, 1, 0, '@contracts');
   if (a.delivered >= a.amount) {
     w.contracts.active = w.contracts.active.filter((x) => x !== a);
     w.contracts.completed++;

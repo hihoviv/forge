@@ -174,7 +174,7 @@ export function powerSystem(w: World): void {
           if (!g.fuelItem || g.fuelCount <= 0) break;
           g.fuelCount--;
           g.energy += ITEM[g.fuelItem].fuel!;
-          w.stats.consumed(g.fuelItem, 1);
+          w.stats.consumed(g.fuelItem, 1, '@power');
           if (g.fuelCount === 0) g.fuelItem = null;
         }
         const take = Math.min(need, g.energy);

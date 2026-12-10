@@ -45,7 +45,7 @@ Known Phase 1 simplifications (honest):
 - ⬜ Workers, shifts, management layer
 
 ## Phase 5 — Analytics & polish ⬜
-- ⬜ Sankey flow view, heatmaps
+- ✅ Material-flow Sankey (Stats → Flow): every band is a measured edge (mine → ore → product → market/contracts/fuel/power/research), last 60 s
 - ✅ Audio: fully procedural WebAudio — construction/demolition/sale/milestone/research/warning SFX, ambient machine hum, belt rattle, generator rumble, wind and night insects driven by what is on screen; volume setting
 
 ## Phase 6 — Modes & scale ⬜

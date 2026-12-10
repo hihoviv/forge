@@ -467,7 +467,7 @@ export class World {
   labDeliver(item: string): void {
     const id = this.research.active!;
     this.research.delivered[item] = (this.research.delivered[item] ?? 0) + 1;
-    this.stats.consumed(item, 1);
+    this.stats.consumed(item, 1, '@research');
     const r = RESEARCH_BY_ID[id];
     if (Object.entries(r.samples).every(([k, n]) => (this.research.delivered[k] ?? 0) >= n)) {
       this.research.done.add(id);
@@ -543,7 +543,7 @@ export class World {
       if (old)
         for (const s of old.inputs) {
           c.outputs[s.item] = (c.outputs[s.item] ?? 0) + s.amount;
-          this.stats.unconsumed(s.item, s.amount);
+          this.stats.unconsumed(s.item, s.amount, old.outputs[0].item);
         }
     }
     c.inputs = {};

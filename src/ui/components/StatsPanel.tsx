@@ -8,19 +8,20 @@ import { fmtCredits, fmtNum, fmtRate } from '../format';
 import { itemIconUrl } from '../icons';
 import { explain } from '../explain';
 import { Sparkline } from './Sparkline';
+import { FlowChart } from './FlowChart';
 
-type Tab = 'production' | 'finance' | 'market' | 'machines';
+type Tab = 'production' | 'flow' | 'finance' | 'market' | 'machines';
 
 export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('production');
   const [focus, setFocus] = useState<string | null>(null);
   const st = game.world.stats;
   return (
-    <div className="stats panel">
+    <div className={'stats panel' + (tab === 'flow' ? ' wide' : '')}>
       <div className="panel-head">
         <div className="title">Industrial Analytics</div>
         <div className="seg small">
-          {(['production', 'finance', 'market', 'machines'] as Tab[]).map((t) => (
+          {(['production', 'flow', 'finance', 'market', 'machines'] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
               {t[0].toUpperCase() + t.slice(1)}
             </button>
@@ -30,6 +31,12 @@ export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void 
       </div>
       {st.filled < 5 && <div className="muted small pad">Collecting data… statistics are measured from the running simulation each second.</div>}
       {tab === 'production' && <Production game={game} focus={focus} setFocus={setFocus} />}
+      {tab === 'flow' && (
+        <div className="pad">
+          <div className="muted small">Material flow over the last minute (units/min). Hover a band for its rate.</div>
+          <FlowChart stats={st} />
+        </div>
+      )}
       {tab === 'finance' && <Finance game={game} />}
       {tab === 'market' && <Market game={game} />}
       {tab === 'machines' && <Machines game={game} />}
