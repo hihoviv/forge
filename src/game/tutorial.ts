@@ -120,7 +120,7 @@ export const TUTORIAL: TutStep[] = [
   {
     id: 'done',
     title: 'Your factory, your rules',
-    body: 'Follow the Objectives panel for rewards, take Contracts for bonus pay, and press ? any time for controls. Speed buttons at the top run time faster. Good luck!',
+    body: 'Follow the Objectives panel for rewards, take Contracts for bonus pay, and use Statistics → Planner to size new lines. The final goal is the Grand Observatory, unlocked by Robotics research. Press ? any time for controls. Good luck!',
     check: () => false,
     manual: true,
   },
