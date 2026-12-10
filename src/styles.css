@@ -333,3 +333,6 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 .cursor-tip .warnline { color: var(--yellow); max-width: 18rem; }
 /* while a panel or window is open the tutorial docks above the minimap and stays on top */
 .tutorial.docked { left: auto; right: 0.8rem; top: auto; bottom: calc(236px + 2.4rem); z-index: 45; }
+/* tabs keep each category short: let tooltips escape instead of scrolling */
+.catalog { overflow: visible; }
+.cat-items { flex-wrap: wrap; }

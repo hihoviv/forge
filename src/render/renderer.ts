@@ -1,4 +1,5 @@
 import { Application, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Floaters } from './floaters';
 import { DX, DY, type Dir, type Entity } from '../core/types';
 import { sensorTargets } from '../sim/systems/sensors';
 import { utilisation } from '../sim/systems/machines';
@@ -67,6 +68,10 @@ function smoothstep(a: number, b: number, x: number): number {
 export class GameRenderer {
   readonly camera: Camera;
   readonly cameraRoot = new Container();
+  /** rising income figures over terminals */
+  readonly floaters = new Floaters();
+  private incomeTimer = 0;
+  private lastRevenue = new Map<Entity, number>();
   readonly worldRoot = new Container();
   readonly ground = new Container({ sortableChildren: true });
   readonly beltLayer = new Container();
@@ -116,7 +121,7 @@ export class GameRenderer {
     this.camera = new Camera(world.size);
     this.camera.centerOnTile(world.terrain.spawnX, world.terrain.spawnY, true);
     this.worldRoot.addChild(this.ground, this.beltLayer, this.itemLayer, this.shadows, this.objects, this.wires, this.particleLayer, this.fog);
-    this.cameraRoot.addChild(this.worldRoot, this.lights, this.overlay, this.overlayGfx);
+    this.cameraRoot.addChild(this.worldRoot, this.lights, this.overlay, this.overlayGfx, this.floaters.root);
     app.stage.addChild(this.cameraRoot);
     this.terrain = new TerrainLayer(world, atlas, this.ground, this.objects, this.fog);
     this.particles = new Particles(this.particleLayer, atlas.tex('puff'), atlas.tex('spark'));
@@ -273,6 +278,22 @@ export class GameRenderer {
     const col = daylight > 0.5 ? lerp3(gold, day, (daylight - 0.5) * 2) : lerp3(dark, gold, daylight * 2);
     void golden;
     this.worldRoot.tint = (col[0] << 16) | (col[1] << 8) | col[2];
+
+    // ---- income figures: each terminal's real revenue since the last pulse
+    this.incomeTimer += dt;
+    if (this.incomeTimer >= 2) {
+      this.incomeTimer = 0;
+      for (const [e, s] of this.world.sellers.entries()) {
+        const prev = this.lastRevenue.get(e) ?? s.revenue;
+        this.lastRevenue.set(e, s.revenue);
+        const gain = Math.round(s.revenue - prev);
+        const t = this.world.tf.get(e);
+        if (gain < 1 || !t || !this.terrain.isTileVisible(t.x, t.y)) continue;
+        const h = this.world.terrain.height[this.world.idx(t.x, t.y)];
+        this.floaters.spawn(`+¢${gain.toLocaleString()}`, isoX(t.x + t.w / 2, t.y + t.h / 2), isoY(t.x + t.w / 2, t.y + t.h / 2) - elev(h) - 70);
+      }
+    }
+    this.floaters.update(dt, cam.zoom);
 
     // ---- buildings
     const ctx: FrameCtx = { world: this.world, time: this.time, dt, simDt, night, particles: this.particles, lights: this.lights };
