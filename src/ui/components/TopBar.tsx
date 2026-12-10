@@ -21,8 +21,8 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
   const w = game.world;
   const st = w.stats;
   const rev = st.revenuePerMin();
-  const exp = st.expensePerMin();
-  const net = rev - exp;
+  // operating profit: one-off construction spending would make a healthy factory look like it is losing money
+  const net = rev - st.upkeepPerMin();
   const tod = w.timeOfDay;
   const day = Math.floor(w.tick / DAY_TICKS) + 1;
   const hours = Math.floor(tod * 24), mins = Math.floor((tod * 24 * 60) % 60);
@@ -40,8 +40,8 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
         <span className="k">Credits</span>
         <span className="v mono accent">{fmtCredits(w.credits)}</span>
       </div>
-      <div className="stat-block" title="Shipment revenue minus construction spending over the last minute">
-        <span className="k">Net / min</span>
+      <div className="stat-block" title="Operating profit: shipment revenue minus machine running costs over the last minute. Construction spending is shown in Stats → Finance.">
+        <span className="k">Profit / min</span>
         <span className={'v mono ' + (net >= 0 ? 'pos' : 'neg')}>{net >= 0 ? '+' : ''}{fmtCredits(net)}</span>
       </div>
       <div className="stat-block opt" title="Shipment revenue over the last minute">

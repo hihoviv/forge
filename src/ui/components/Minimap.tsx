@@ -32,7 +32,12 @@ export function Minimap({ game }: { game: Game }) {
       const water: [number, number, number] = [36, 92, 122];
       for (let i = 0; i < size * size; i++) {
         let rgb: [number, number, number];
-        if (!w.explored[i]) rgb = [10, 13, 17];
+        if (!w.explored[i]) {
+          // unsurveyed: dim relief only (coastline and hills help navigation; ore stays hidden)
+          const h = t.height[i];
+          const v = 20 + h * 7;
+          rgb = h === 0 ? [14, 30, 42] : [v, v + 3, v + 6];
+        }
         else {
           const h = t.height[i];
           if (h === 0) rgb = water;
