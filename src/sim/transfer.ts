@@ -38,7 +38,7 @@ function crafterAccept(w: World, e: Entity, c: CrafterC, item: string, simulate:
     return true;
   }
   if (c.auto && !c.working && Object.values(c.inputs).every((n) => n === 0)) {
-    const r = recipesFor(def.categories).find((x) => x.inputs.some((s) => s.item === item));
+    const r = recipesFor(def.categories).find((x) => w.isRecipeUnlocked(x.id) && x.inputs.some((s) => s.item === item));
     if (r) {
       if (!simulate) {
         if (c.recipe !== r.id) {
@@ -82,6 +82,11 @@ export function acceptItem(w: World, e: Entity, item: string, simulate: boolean)
   const s = w.storages.get(e);
   if (s) return storageAccept(w, e, s, item, simulate);
   if (w.splitters.has(e)) return splitterAccept(w, e, item, simulate);
+  if (BUILDING[w.tf.get(e)!.kind].lab) {
+    if (!w.labWants(item)) return false;
+    if (!simulate) w.labDeliver(item);
+    return true;
+  }
   const g = w.generators.get(e);
   if (g) {
     const slots = BUILDING[w.tf.get(e)!.kind].generator!.fuelSlots;
@@ -101,6 +106,7 @@ export function acceptItem(w: World, e: Entity, item: string, simulate: boolean)
       sel.revenue += price;
       w.stats.sold(item, 1, price);
       w.earn(price);
+      w.marketSold(item);
     }
     return true;
   }

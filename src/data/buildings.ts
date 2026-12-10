@@ -38,6 +38,8 @@ export interface BuildingDef {
   splitter?: { buffer: number };
   /** underground belt: an entrance pairs with the next exit placed up to maxGap tiles ahead */
   tunnel?: { maxGap: number };
+  /** consumes research samples for the active project */
+  lab?: true;
   seller?: true;
   /** visual: emits smoke when working */
   chimney?: boolean;
@@ -187,6 +189,20 @@ export const BUILDINGS: BuildingDef[] = [
     inputs: [],
     outputs: [],
     pole: { reach: 9, supply: 3 },
+  },
+  {
+    id: 'lab',
+    name: 'R&D Lab',
+    category: 'storage',
+    w: 2,
+    h: 2,
+    cost: 1200,
+    hotkey: 'k',
+    description: 'Accepts the sample items the active research project needs (belts on any side, or arms). Open Research with T.',
+    inputs: [],
+    outputs: [],
+    acceptsAnySide: true,
+    lab: true,
   },
   {
     id: 'storage',

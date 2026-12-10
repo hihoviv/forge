@@ -24,6 +24,7 @@ export function tickWorld(w: World): void {
     machineSecond(w, TICK_RATE);
     powerSecond(w, TICK_RATE);
     splitterSecond(w);
+    w.marketSecond();
     w.stats.roll(w.mode === 'sandbox' ? 0 : w.credits);
     checkMilestones(w);
   }
@@ -35,6 +36,7 @@ export function milestoneProgress(w: World, id: string): number {
   let cur = 0, target = 1;
   if (g.type === 'built') { cur = w.builtTotal[g.building] ?? 0; target = g.count; }
   else if (g.type === 'produced') { cur = w.stats.producedTotal[g.item] ?? 0; target = g.count; }
+  else if (g.type === 'research') { cur = w.research.done.size; target = g.count; }
   else { cur = w.stats.revenueTotal; target = g.amount; }
   return Math.min(1, cur / target);
 }

@@ -3,6 +3,7 @@ import { DIR_NAMES } from '../core/types';
 import { BUILDING } from '../data/buildings';
 import { itemName } from '../data/items';
 import { RECIPE } from '../data/recipes';
+import { RESEARCH_BY_ID } from '../data/research';
 import type { World } from '../sim/world';
 
 export type Tone = 'good' | 'warn' | 'bad' | 'idle';
@@ -85,6 +86,13 @@ export function explain(w: World, e: Entity): Explanation {
     if (n.capacityKW === 0) return { label: 'Dark', tone: 'bad', detail: 'All generators on this network are out of fuel.' };
     if (n.satisfaction < 0.999) return { label: 'Overloaded', tone: 'warn', detail: `Demand ${Math.round(n.demandKW)} kW exceeds capacity ${Math.round(n.capacityKW)} kW — machines run at ${Math.round(n.satisfaction * 100)}%.` };
     return { label: 'Energised', tone: 'good', detail: `${n.poles.length} poles · ${n.consumers.length} machines · ${n.generators.length} generators.` };
+  }
+  if (def.lab) {
+    const id = w.research.active;
+    if (!id) return { label: 'No active project', tone: 'warn', detail: 'Open Research (T) and start a project. The lab then accepts the sample items it needs.' };
+    const r = RESEARCH_BY_ID[id];
+    const need = Object.entries(r.samples).filter(([k, n]) => (w.research.delivered[k] ?? 0) < n).map(([k, n]) => `${n - (w.research.delivered[k] ?? 0)}× ${itemName(k)}`);
+    return { label: `Researching ${r.name}`, tone: 'good', detail: `Still needs ${need.join(', ')}. Belt them into any side.` };
   }
   const tn = w.tunnels.get(e);
   if (tn) {

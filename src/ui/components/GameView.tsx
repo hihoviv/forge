@@ -9,16 +9,18 @@ import { Minimap } from './Minimap';
 import { Objectives } from './Objectives';
 import { Toasts, NotesPanel } from './Notifications';
 import { HelpOverlay } from './Help';
+import { ResearchPanel } from './Research';
 import { CursorTip, TileInfo, PerfOverlay } from './Overlays';
 
-export type Panel = 'stats' | 'help' | 'notes' | 'settings' | null;
+export type Panel = Game['panel'];
 
 export function GameView({ game, onExit }: { game: Game; onExit: () => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
-  const [panel, setPanel] = useState<Panel>(null);
   const [mouse, setMouse] = useState<{ x: number; y: number } | null>(null);
   useGame(game);
+  const panel = game.panel;
+  const setPanel = (p: Panel) => game.setPanel(p);
 
   useEffect(() => {
     let alive = true;
@@ -33,16 +35,17 @@ export function GameView({ game, onExit }: { game: Game; onExit: () => void }) {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA') || e.metaKey || e.ctrlKey) return;
       const k = e.key.toLowerCase();
-      if (k === 'p') setPanel((p) => (p === 'stats' ? null : 'stats'));
-      else if (k === 'h' || k === '?') setPanel((p) => (p === 'help' ? null : 'help'));
-      else if (k === 'n') setPanel((p) => (p === 'notes' ? null : 'notes'));
-      else if (k === 'escape') setPanel(null);
+      if (k === 'p') game.togglePanel('stats');
+      else if (k === 'h' || k === '?') game.togglePanel('help');
+      else if (k === 'n') game.togglePanel('notes');
+      else if (k === 't') game.togglePanel('research');
+      else if (k === 'escape') game.setPanel(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [game]);
 
-  const toggle = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
+  const toggle = (p: Exclude<Panel, null>) => game.togglePanel(p);
 
   return (
     <div className="game" onMouseMove={(e) => setMouse({ x: e.clientX, y: e.clientY })} onMouseLeave={() => setMouse(null)}>
@@ -61,6 +64,7 @@ export function GameView({ game, onExit }: { game: Game; onExit: () => void }) {
           {panel === 'stats' && <StatsPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'notes' && <NotesPanel game={game} onClose={() => setPanel(null)} />}
           {panel === 'help' && <HelpOverlay onClose={() => setPanel(null)} />}
+          {panel === 'research' && <ResearchPanel game={game} onClose={() => setPanel(null)} />}
           <Inspector game={game} />
           <Toolbar game={game} />
           <Minimap game={game} />

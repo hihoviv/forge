@@ -238,3 +238,30 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: #2b333c; border-radius: 4px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ------------------------------------------------ research */
+.modal.research { width: min(96vw, 76rem); }
+.rtree { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(13rem, 1fr); gap: 0.7rem; padding: 0.8rem; overflow-x: auto; }
+.rcol { display: flex; flex-direction: column; gap: 0.6rem; }
+.rcard { background: #12161b; border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; }
+.rcard p { margin: 0; line-height: 1.35; }
+.rcard.done { border-color: rgba(70, 209, 125, 0.5); background: rgba(70, 209, 125, 0.06); }
+.rcard.active { border-color: var(--orange); box-shadow: 0 0 0 1px var(--orange), 0 0 20px rgba(255, 138, 61, 0.15); }
+.rcard.locked { opacity: 0.55; }
+.rcard .btn { margin-top: 0.3rem; font-size: 0.8rem; padding: 0.35rem; }
+.r-icons { display: flex; gap: 0.2rem; }
+.r-icons img { width: 2.2rem; height: 2.2rem; object-fit: contain; background: #0e1115; border-radius: 4px; border: 1px solid var(--line); }
+.r-samples { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.bcard.locked img { filter: grayscale(1) brightness(0.55); }
+.bcard.locked .nm, .bcard.locked .cost { opacity: 0.5; }
+.bcard .lock { position: absolute; top: 2px; right: 4px; font-size: 0.7rem; }
+
+/* ------------------------------------------------ responsive toolbar (clears the minimap) */
+.toolbar { left: 0.8rem; right: calc(236px + 2.6rem); transform: none; justify-content: center; }
+.tools { grid-template-columns: repeat(3, 3.2rem); align-self: stretch; align-content: center; }
+.tool { height: 2.9rem; }
+.catalog { min-width: 0; overflow-x: auto; }
+.bcard { width: clamp(3.5rem, 4.15vw, 5.2rem); height: auto; min-height: 4.9rem; }
+.bcard img { width: clamp(2.4rem, 2.9vw, 3.5rem); height: clamp(2.4rem, 2.9vw, 3.5rem); }
+.bcard .nm { font-size: 0.58rem; }
+.tileinfo { bottom: 8.4rem; }

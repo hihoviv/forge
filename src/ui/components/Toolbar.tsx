@@ -1,3 +1,4 @@
+import { researchFor } from '../../data/research';
 import type { Game } from '../../game/game';
 import { BUILDINGS } from '../../data/buildings';
 import { DIR_NAMES } from '../../core/types';
@@ -46,8 +47,10 @@ export function Toolbar({ game }: { game: Game }) {
               {BUILDINGS.filter((b) => b.category === cat).map((b) => {
                 const on = tool.type === 'build' && tool.kind === b.id;
                 const afford = game.world.canAfford(b.cost);
+                const unlocked = game.world.isBuildingUnlocked(b.id);
                 return (
-                  <button key={b.id} className={'bcard ' + (on ? 'on ' : '') + (afford ? '' : 'poor')} onClick={() => game.selectBuild(b.id)}>
+                  <button key={b.id} className={'bcard ' + (on ? 'on ' : '') + (afford ? '' : 'poor ') + (unlocked ? '' : 'locked')} onClick={() => game.selectBuild(b.id)}>
+                    {!unlocked && <span className="lock">🔒</span>}
                     <img src={buildingIconUrl(b.id)} alt="" draggable={false} />
                     <span className="hk">{b.hotkey}</span>
                     <span className="nm">{b.name}</span>
@@ -56,6 +59,7 @@ export function Toolbar({ game }: { game: Game }) {
                       <b>{b.name}</b>
                       <span className="mono accent">{fmtCredits(b.cost)}</span>
                       <p>{b.description}</p>
+                      {!unlocked && <span className="neg small">Requires research: {researchFor('building', b.id)?.name} — click to open Research</span>}
                       <span className="muted small">
                         {b.w}×{b.h} tiles · hotkey {b.hotkey}
                       </span>

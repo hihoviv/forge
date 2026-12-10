@@ -49,7 +49,7 @@ export function drillSystem(w: World): void {
     }
     d.status = 'working';
     d.util.acc++;
-    d.progress += DT;
+    d.progress += DT * w.bonus('miningSpeed');
     if (d.progress >= def.miningTime - 1e-9) {
       d.progress -= def.miningTime;
       const item = w.mineTile(tile);
@@ -105,7 +105,7 @@ export function crafterSystem(w: World): void {
       }
       c.status = 'working';
       c.util.acc += c.power;
-      c.progress += DT * def.speed * c.power;
+      c.progress += DT * def.speed * c.power * w.bonus('craftSpeed');
       if (c.progress >= recipe.time - 1e-9) finishCraft(w, c, recipe);
       continue;
     }
@@ -126,7 +126,7 @@ export function crafterSystem(w: World): void {
     c.energy -= need;
     c.status = 'working';
     c.util.acc++;
-    c.progress += DT * def.speed;
+    c.progress += DT * def.speed * w.bonus('craftSpeed');
     if (c.progress >= recipe.time - 1e-9) finishCraft(w, c, recipe);
   }
 }

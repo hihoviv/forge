@@ -320,6 +320,22 @@ function tunnelPiece(s: Scene, exit: boolean): void {
   s.box(h0, 0.12, 0.06, h1 - h0, 0.76, 0.42, PAL.steel, { metal: true, deco, top: exit ? shade(PAL.teal, 0.8) : shade(PAL.orange, 0.85), layer: 0.06 });
 }
 
+function lab(s: Scene): void {
+  slab(s, 2, 2, '#8c8f93', 0.12);
+  const win: FaceDeco = (P, F) => {
+    for (let i = 0; i < 3; i++) P.panel(F, 0.1 + i * 0.28, 0.4, 0.3 + i * 0.28, 0.8, '#1d4a52', '#2b2f35');
+    P.panel(F, 0.05, 0.05, 0.95, 0.18, PAL.teal);
+  };
+  s.box(0.18, 0.18, 0.12, 1.64, 1.64, 0.82, '#e3e7ea', { deco: { front: win, right: win, left: win, back: win } });
+  s.box(0.14, 0.14, 0.94, 1.72, 1.72, 0.08, PAL.steelDark, { layer: 0.94 });
+  // observatory-style dome and antenna
+  s.cyl(0.85, 0.85, 1.02, 0.5, 0.22, '#cfd6dc', { metal: true, cap: '#eef2f5', layer: 1.02 });
+  s.cyl(0.85, 0.85, 1.24, 0.34, 0.18, '#b9c4ce', { metal: true, cap: '#f6f8fa', layer: 1.24 });
+  s.box(1.45, 1.4, 1.02, 0.06, 0.06, 0.9, PAL.steelLight, { layer: 1.02, bevel: false });
+  // sample intake hatches on all sides
+  for (const [u, v] of [[0.82, 0.02], [0.82, 1.62], [0.02, 0.82], [1.62, 0.82]] as const) s.box(u, v, 0.12, 0.36, 0.36, 0.26, PAL.steelDark, { layer: 0.12, metal: true, top: PAL.orange });
+}
+
 function inserterBase(s: Scene): void {
   s.box(0.14, 0.14, 0, 0.72, 0.72, 0.1, PAL.steelDark, { deco: { front: (P, F) => P.stripes(F, 0, 0.1, 1, 0.9, PAL.yellow, '#15171b', 5) } });
   s.cyl(0.5, 0.5, 0.1, 0.24, 0.16, PAL.steel, { metal: true, cap: PAL.steelLight });
@@ -338,6 +354,7 @@ export const ART: Record<string, BuildingArt & { draw: (s: Scene) => void }> = {
   generator: { draw: generator, maxZ: 2.8, shadowH: 1.4, anchors: { smoke: [0.6, 0.6, 2.7], lamp: [1.69, 1.42, 0.9], fire: [1.45, 0.95, 0.45] }, hasFront: false },
   tunnel: { draw: (s) => tunnelPiece(s, false), maxZ: 0.6, shadowH: 0.45, anchors: {}, hasFront: false },
   tunnel_out: { draw: (s) => tunnelPiece(s, true), maxZ: 0.6, shadowH: 0.45, anchors: {}, hasFront: false, defKind: 'tunnel' },
+  lab: { draw: lab, maxZ: 2.1, shadowH: 1.2, anchors: { lamp: [1.48, 1.43, 1.95], window: [1, 1, 0.55] }, hasFront: false },
   splitter: { draw: splitter, maxZ: 0.6, shadowH: 0.3, anchors: { item: [0.55, 0.5, 0.32] }, hasFront: false },
   pole: { draw: pole, maxZ: 2.6, shadowH: 2.4, anchors: { wire: [0.5, 0.5, 2.3] }, hasFront: false },
 };

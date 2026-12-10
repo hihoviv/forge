@@ -43,6 +43,8 @@ export interface SaveFile {
   stats: ReturnType<World['stats']['serialize']>;
   milestones: string[];
   builtTotal: Record<string, number>;
+  research?: { done: string[]; active: string | null; delivered: Record<string, number> };
+  market?: Record<string, number>;
 }
 
 function packBits(a: Uint8Array): string {
@@ -116,6 +118,8 @@ export function serializeWorld(w: World, name: string): SaveFile {
     stats: clone(w.stats.serialize()),
     milestones: [...w.milestonesDone],
     builtTotal: { ...w.builtTotal },
+    research: { done: [...w.research.done], active: w.research.active, delivered: { ...w.research.delivered } },
+    market: { ...w.market },
   };
 }
 
@@ -148,5 +152,7 @@ export function deserializeWorld(save: SaveFile, terrain?: TerrainData): World {
   w.stats.load(save.stats);
   for (const m of save.milestones) w.milestonesDone.add(m);
   w.builtTotal = { ...save.builtTotal };
+  if (save.research) w.research = { done: new Set(save.research.done), active: save.research.active, delivered: { ...save.research.delivered } };
+  w.market = { ...(save.market ?? {}) };
   return w;
 }

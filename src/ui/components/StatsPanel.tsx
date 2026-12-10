@@ -1,6 +1,7 @@
+import { MARKET_FLOOR, MARKET_IMPACT } from '../../sim/world';
 import { useState } from 'react';
 import type { Game } from '../../game/game';
-import { ITEM, itemName } from '../../data/items';
+import { ITEM, ITEMS, itemName } from '../../data/items';
 import { BUILDING } from '../../data/buildings';
 import { utilisation } from '../../sim/systems/machines';
 import { fmtCredits, fmtNum, fmtRate } from '../format';
@@ -8,7 +9,7 @@ import { itemIconUrl } from '../icons';
 import { explain } from '../explain';
 import { Sparkline } from './Sparkline';
 
-type Tab = 'production' | 'finance' | 'machines';
+type Tab = 'production' | 'finance' | 'market' | 'machines';
 
 export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('production');
@@ -19,7 +20,7 @@ export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void 
       <div className="panel-head">
         <div className="title">Industrial Analytics</div>
         <div className="seg small">
-          {(['production', 'finance', 'machines'] as Tab[]).map((t) => (
+          {(['production', 'finance', 'market', 'machines'] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
               {t[0].toUpperCase() + t.slice(1)}
             </button>
@@ -30,6 +31,7 @@ export function StatsPanel({ game, onClose }: { game: Game; onClose: () => void 
       {st.filled < 5 && <div className="muted small pad">Collecting data… statistics are measured from the running simulation each second.</div>}
       {tab === 'production' && <Production game={game} focus={focus} setFocus={setFocus} />}
       {tab === 'finance' && <Finance game={game} />}
+      {tab === 'market' && <Market game={game} />}
       {tab === 'machines' && <Machines game={game} />}
     </div>
   );
@@ -106,11 +108,49 @@ function DualChart({ a, b }: { a: number[]; b: number[] }) {
   );
 }
 
+function Market({ game }: { game: Game }) {
+  const w = game.world;
+  const rows = ITEMS.map((it) => ({ it, m: w.market[it.id] ?? 1, price: w.itemPrice(it.id) })).sort((a, b) => b.price - a.price);
+  return (
+    <div className="pad">
+      <div className="muted small" style={{ marginBottom: '0.5rem' }}>
+        Each unit sold lowers that item&apos;s price by {(MARKET_IMPACT * 100).toFixed(2)}% (floor {Math.round(MARKET_FLOOR * 100)}%). Prices recover toward base with a 150 s time constant. Diversify to keep margins high.
+      </div>
+      <table className="tbl">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th className="r">Base</th>
+            <th className="r">Now</th>
+            <th>Demand</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ it, m, price }) => (
+            <tr key={it.id}>
+              <td>
+                <img className="ico16" src={itemIconUrl(it.id)} alt="" /> {it.name}
+              </td>
+              <td className="mono r muted">{it.price}</td>
+              <td className={'mono r ' + (m < 0.97 ? 'neg' : 'pos')}>{price.toFixed(1)}</td>
+              <td style={{ width: '30%' }}>
+                <div className="bar thin" title={`${Math.round(m * 100)}% of base`}>
+                  <div style={{ width: `${m * 100}%`, background: m < 0.6 ? 'var(--red)' : m < 0.9 ? 'var(--yellow)' : 'var(--teal)' }} />
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Finance({ game }: { game: Game }) {
   const w = game.world;
   const st = w.stats;
   const sold = Object.entries(st.soldTotal)
-    .map(([k, n]) => ({ k, n, v: n * (ITEM[k]?.price ?? 0) }))
+    .map(([k, n]) => ({ k, n, v: st.soldValue?.[k] ?? n * (ITEM[k]?.price ?? 0) }))
     .sort((a, b) => b.v - a.v);
   const credits = st.creditsHistory();
   return (
@@ -121,7 +161,7 @@ function Finance({ game }: { game: Game }) {
           <span className="v mono pos">{fmtCredits(st.revenuePerMin())}</span>
         </div>
         <div className="kpi">
-          <span className="k">Construction / min</span>
+          <span className="k">Spending / min</span>
           <span className="v mono neg">{fmtCredits(st.expensePerMin())}</span>
         </div>
         <div className="kpi">
@@ -129,7 +169,7 @@ function Finance({ game }: { game: Game }) {
           <span className="v mono">{fmtCredits(st.revenueTotal)}</span>
         </div>
         <div className="kpi">
-          <span className="k">Lifetime construction</span>
+          <span className="k">Lifetime spending</span>
           <span className="v mono">{fmtCredits(st.expenseTotal)}</span>
         </div>
       </div>
@@ -157,14 +197,14 @@ function Finance({ game }: { game: Game }) {
                 <img className="ico16" src={itemIconUrl(r.k)} alt="" /> {itemName(r.k)}
               </td>
               <td className="mono r">{fmtNum(r.n)}</td>
-              <td className="mono r muted">@{fmtCredits(ITEM[r.k].price)}</td>
+              <td className="mono r muted" title="average realised price">@{(r.v / Math.max(1, r.n)).toFixed(1)}</td>
               <td className="mono r accent">{fmtCredits(r.v)}</td>
             </tr>
           ))}
         </tbody>
       </table>
       {!sold.length && <div className="muted small">No shipments yet.</div>}
-      <div className="muted small">Phase 1 prices are fixed base prices; dynamic markets arrive with the economy update.</div>
+      <div className="muted small">Prices fall as you flood a market and recover over a few minutes — see the Market tab.</div>
     </div>
   );
 }

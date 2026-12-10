@@ -21,7 +21,6 @@ Status key: ✅ done · 🟡 partial · ⬜ not started
 
 Known Phase 1 simplifications (honest):
 - Drills, furnaces and presses stay burner/fuel-free of the grid; only Assembly Plants are electric so far
-- Sale prices are fixed (dynamic market is Phase 3)
 - No audio yet
 - Belts are single-lane
 
@@ -33,9 +32,10 @@ Known Phase 1 simplifications (honest):
 - ✅ Assembly Plant (electric, 150 kW, 4 input ports) and the component tier: circuit board, electric motor, reinforced frame, display panel (25 items, 17 recipes)
 - ⬜ Fluids: pumps, pipes, tanks; oil extraction
 
-## Phase 3 — Economy & research ⬜
-- ⬜ Dynamic market prices & contracts
-- ⬜ Research tree unlocking buildings/recipes
+## Phase 3 — Economy & research 🟡
+- ✅ Research tree (10 projects, 5 tiers): credits + sample items delivered to R&D Labs; unlocks buildings, recipes, +25% mining, +20% crafting; locked cards in the toolbar open the tree
+- ✅ Dynamic market: each unit sold depresses that item's price (0.04%/unit, floor 35%), recovery τ = 150 s; Market tab; realised price per product
+- ⬜ Contracts (timed delivery orders)
 - ⬜ Maintenance and running costs
 
 ## Phase 4 — Automation & management ⬜

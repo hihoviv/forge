@@ -4,6 +4,7 @@ import { BUILDING } from '../data/buildings';
 import { ITEM } from '../data/items';
 import { RECIPE } from '../data/recipes';
 import { RESOURCE_BY_INDEX } from '../data/resources';
+import { LOCKED_BUILDINGS, LOCKED_RECIPES, RESEARCH_BY_ID, researchFor } from '../data/research';
 import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, PoleC, SellerC, SplitterC, StorageC, Transform, TunnelC } from './components';
 import type { PowerState } from './systems/power';
 import { newUtil } from './components';
@@ -24,7 +25,8 @@ export type WorldEvent =
   | { type: 'terrain'; x0: number; y0: number; x1: number; y1: number }
   | { type: 'notify'; level: 'info' | 'warn' | 'good'; text: string; x?: number; y?: number }
   | { type: 'milestone'; id: string }
-  | { type: 'power' };
+  | { type: 'power' }
+  | { type: 'research'; id: string; done: boolean };
 
 export interface PlacementCheck {
   ok: boolean;
@@ -37,6 +39,12 @@ export interface PlacementCheck {
   /** tiles of the footprint with their individual validity (for the preview overlay) */
   tiles: { x: number; y: number; ok: boolean }[];
 }
+
+/** fractional price drop per unit sold */
+export const MARKET_IMPACT = 0.0004;
+/** per-second recovery toward base price (time constant 150 s) */
+export const MARKET_RECOVERY = 1 - Math.exp(-1 / 150);
+export const MARKET_FLOOR = 0.35;
 
 /** Depletion visual thresholds — the renderer is told when a tile crosses one. */
 const RESOURCE_TIERS = [0, 150, 500];
@@ -74,6 +82,11 @@ export class World {
   /** electric networks, rebuilt when poles or powered buildings change */
   power: PowerState = { networks: [], netOf: new Map(), wires: [] };
   powerDirty = true;
+
+  /** research progress (career); sandbox has everything unlocked */
+  research = { done: new Set<string>(), active: null as string | null, delivered: {} as Record<string, number> };
+  /** market saturation multiplier per item (1 = base price) */
+  market: Record<string, number> = {};
 
   private listeners: ((e: WorldEvent) => void)[] = [];
 
@@ -153,6 +166,12 @@ export class World {
     if (this.mode === 'sandbox') return;
     this.credits += value;
   }
+  /** return previously spent credits (demolition, cancelled research) */
+  earnRefund(value: number): void {
+    if (this.mode === 'sandbox') return;
+    this.credits += value;
+    this.stats.refund(value);
+  }
 
   // ---------------------------------------------------------------- placement
   checkPlacement(kind: string, x: number, y: number, rot: Dir, ignore: Entity = NO_ENTITY): PlacementCheck {
@@ -160,6 +179,7 @@ export class World {
     const { w, h } = footprint(def, rot);
     const tiles: PlacementCheck['tiles'] = [];
     let reason = '';
+    if (!this.isBuildingUnlocked(kind)) reason = `Requires research: ${researchFor('building', kind)?.name}`;
     let trees = 0;
     let ore = 0;
     const levelCount = [0, 0, 0, 0, 0];
@@ -329,10 +349,7 @@ export class World {
     const def = BUILDING[t.kind];
     for (const [item, n] of Object.entries(this.contents(e))) this.stats.destroyed(item, n);
     for (let dy = 0; dy < t.h; dy++) for (let dx = 0; dx < t.w; dx++) this.grid[this.idx(t.x + dx, t.y + dy)] = NO_ENTITY;
-    if (refund && this.mode === 'career') {
-      this.credits += def.cost;
-      this.stats.refund(def.cost);
-    }
+    if (refund) this.earnRefund(def.cost);
     const tu = this.tunnels.get(e);
     if (tu?.partner) {
       const pt = this.tunnels.get(tu.partner);
@@ -387,6 +404,68 @@ export class World {
     return true;
   }
 
+  // ------------------------------------------------------------- research
+  isBuildingUnlocked(kind: string): boolean {
+    if (this.mode === 'sandbox' || !LOCKED_BUILDINGS.has(kind)) return true;
+    return this.research.done.has(researchFor('building', kind)!.id);
+  }
+  isRecipeUnlocked(id: string): boolean {
+    if (this.mode === 'sandbox' || !LOCKED_RECIPES.has(id)) return true;
+    return this.research.done.has(researchFor('recipe', id)!.id);
+  }
+  canStartResearch(id: string): string {
+    const r = RESEARCH_BY_ID[id];
+    if (!r) return 'Unknown project';
+    if (this.research.done.has(id)) return 'Already researched';
+    if (this.research.active) return 'Another project is in progress';
+    const missing = r.requires.filter((q) => !this.research.done.has(q));
+    if (missing.length) return `Requires ${missing.map((m) => RESEARCH_BY_ID[m].name).join(', ')}`;
+    if (!this.canAfford(r.credits)) return `Needs ¢${r.credits.toLocaleString()}`;
+    return '';
+  }
+  startResearch(id: string): boolean {
+    if (this.canStartResearch(id)) return false;
+    this.spend(RESEARCH_BY_ID[id].credits);
+    this.research.active = id;
+    this.research.delivered = {};
+    this.emit({ type: 'research', id, done: false });
+    return true;
+  }
+  /** Abandon the active project. Credits are refunded; delivered samples are spent. */
+  cancelResearch(): void {
+    const id = this.research.active;
+    if (!id) return;
+    this.earnRefund(RESEARCH_BY_ID[id].credits);
+    this.research.active = null;
+    this.research.delivered = {};
+    this.emit({ type: 'research', id, done: false });
+  }
+  /** Lab intake: does the active project still need this item? */
+  labWants(item: string): boolean {
+    const id = this.research.active;
+    if (!id) return false;
+    const need = RESEARCH_BY_ID[id].samples[item] ?? 0;
+    return (this.research.delivered[item] ?? 0) < need;
+  }
+  labDeliver(item: string): void {
+    const id = this.research.active!;
+    this.research.delivered[item] = (this.research.delivered[item] ?? 0) + 1;
+    this.stats.consumed(item, 1);
+    const r = RESEARCH_BY_ID[id];
+    if (Object.entries(r.samples).every(([k, n]) => (this.research.delivered[k] ?? 0) >= n)) {
+      this.research.done.add(id);
+      this.research.active = null;
+      this.research.delivered = {};
+      this.emit({ type: 'research', id, done: true });
+      this.notify('good', `Research complete: ${r.name}`);
+    }
+  }
+  bonus(kind: 'miningSpeed' | 'craftSpeed'): number {
+    let m = 1;
+    for (const id of this.research.done) m *= RESEARCH_BY_ID[id]?.bonus?.[kind] ?? 1;
+    return m;
+  }
+
   /** Find an unpaired entrance behind a new tunnel piece; if found, this piece becomes its exit. */
   pairTunnel(e: Entity): void {
     const t = this.tf.get(e)!;
@@ -431,6 +510,7 @@ export class World {
   setRecipe(e: Entity, recipe: string | null): void {
     const c = this.crafters.get(e);
     if (!c || c.recipe === recipe) return;
+    if (recipe && !this.isRecipeUnlocked(recipe)) return;
     // ingredients of the old recipe are returned to the output buffer so they are not lost
     for (const [k, n] of Object.entries(c.inputs)) if (n > 0) c.outputs[k] = (c.outputs[k] ?? 0) + n;
     if (c.working) {
@@ -460,7 +540,20 @@ export class World {
     return r.item;
   }
 
+  /** current market price: base price × saturation (selling a lot of one item depresses its price) */
   itemPrice(item: string): number {
-    return ITEM[item]?.price ?? 0;
+    return (ITEM[item]?.price ?? 0) * (this.market[item] ?? 1);
+  }
+  /** called for every unit sold */
+  marketSold(item: string): void {
+    this.market[item] = Math.max(MARKET_FLOOR, (this.market[item] ?? 1) * (1 - MARKET_IMPACT));
+  }
+  /** once per second: prices recover toward base */
+  marketSecond(): void {
+    for (const k of Object.keys(this.market)) {
+      const m = this.market[k] + (1 - this.market[k]) * MARKET_RECOVERY;
+      if (m > 0.9995) delete this.market[k];
+      else this.market[k] = m;
+    }
   }
 }

@@ -27,6 +27,8 @@ export class Stats {
   producedTotal: Record<string, number> = {};
   consumedTotal: Record<string, number> = {};
   soldTotal: Record<string, number> = {};
+  /** credits earned per item (prices vary with market saturation) */
+  soldValue: Record<string, number> = {};
   destroyedTotal: Record<string, number> = {};
   revenueTotal = 0;
   expenseTotal = 0;
@@ -47,6 +49,7 @@ export class Stats {
   sold(item: string, n: number, value: number): void {
     this.consumed(item, n);
     this.soldTotal[item] = (this.soldTotal[item] ?? 0) + n;
+    this.soldValue[item] = (this.soldValue[item] ?? 0) + value;
     this.curRevenue += value;
     this.revenueTotal += value;
   }
@@ -157,6 +160,7 @@ export class Stats {
       producedTotal: this.producedTotal,
       consumedTotal: this.consumedTotal,
       soldTotal: this.soldTotal,
+      soldValue: this.soldValue,
       destroyedTotal: this.destroyedTotal,
       revenueTotal: this.revenueTotal,
       expenseTotal: this.expenseTotal,

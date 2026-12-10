@@ -116,6 +116,9 @@ export class BuildingView {
       this.root.addChild(this.part, this.part2);
       const [wx, wy] = off('window');
       this.addGlow('window', wx, wy, 0x5fe3d6, 0.9);
+    } else if (t.kind === 'lab') {
+      const [wx, wy] = off('window');
+      this.addGlow('window', wx, wy, 0x5fe3d6, 0.8);
     } else if (t.kind === 'splitter') {
       this.held = new Sprite(Texture.EMPTY);
       this.held.anchor.set(0.5, 0.65);
@@ -239,6 +242,9 @@ export class BuildingView {
       const fi = Math.floor(this.phase * 14) % FAN_FRAMES;
       this.part!.texture = this.atlas.tex(`p_fan_${fi}`);
       this.part2!.texture = this.atlas.tex(`p_fan_${(fi + 3) % FAN_FRAMES}`);
+    } else if (this.kind === 'lab') {
+      working = w.research.active !== null;
+      status = working ? 'working' : 'idle';
     } else if (this.kind === 'splitter') {
       const sp = w.splitters.get(e)!;
       if (sp.buf.length) {
@@ -288,7 +294,7 @@ export class BuildingView {
       } else if (g.kind === 'beacon') {
         g.s.alpha = (Math.sin(f.time * 3.2) > 0.6 ? 1 : 0.1) * (0.4 + 0.6 * f.night);
       } else if (g.kind === 'window') {
-        g.s.alpha = this.kind === 'assembler' ? (working ? 0.25 + 0.65 * f.night : 0.1 * f.night) : 0.9 * f.night;
+        g.s.alpha = this.kind === 'assembler' || this.kind === 'lab' ? (working ? 0.25 + 0.65 * f.night : 0.1 * f.night) : 0.9 * f.night;
       }
     }
   }

@@ -4,8 +4,19 @@ import { SPEEDS, DAY_TICKS } from '../../sim/constants';
 import { fmtCredits } from '../format';
 import { getUiScale, setUiScale, UI_SCALES } from '../settings';
 import type { Panel } from './GameView';
+import { RESEARCH_BY_ID } from '../../data/research';
 
-export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Panel; toggle: (p: Panel) => void; onExit: () => void }) {
+function researchLabel(game: Game): string {
+  const w = game.world;
+  const id = w.research.active;
+  if (!id) return 'Research';
+  const r = RESEARCH_BY_ID[id];
+  const total = Object.values(r.samples).reduce((a, b) => a + b, 0);
+  const got = Object.entries(r.samples).reduce((a, [k, n]) => a + Math.min(n, w.research.delivered[k] ?? 0), 0);
+  return `${r.name} ${Math.floor((got / total) * 100)}%`;
+}
+
+export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Panel; toggle: (p: Exclude<Panel, null>) => void; onExit: () => void }) {
   const w = game.world;
   const st = w.stats;
   const rev = st.revenuePerMin();
@@ -56,6 +67,9 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
         <button className={overlay === 'status' ? 'on' : ''} onClick={() => game.setOverlay('status')} title="Machine status overlay (O)">◉ Status</button>
         <button className={overlay === 'power' ? 'on' : ''} onClick={() => game.setOverlay('power')} title="Power grid overlay (G): pole coverage & connections">⚡ Power</button>
         <button className={panel === 'stats' ? 'on' : ''} onClick={() => toggle('stats')} title="Production statistics (P)">▤ Stats</button>
+        <button className={panel === 'research' ? 'on' : ''} onClick={() => toggle('research')} title="Research (T)">
+          ⚗ {researchLabel(game)}
+        </button>
       </div>
       <div className="tool-group">
         <button className={panel === 'notes' ? 'on' : ''} onClick={() => toggle('notes')} title="Notification centre (N)">

@@ -144,7 +144,22 @@ export class Game {
     if (tool.type !== 'select') this.selected = 0;
     this.bump();
   }
+  /** which HUD panel is open (owned here so any part of the UI can open one) */
+  panel: 'stats' | 'help' | 'notes' | 'settings' | 'research' | null = null;
+  setPanel(p: Game['panel']): void {
+    this.panel = p;
+    this.bump();
+  }
+  togglePanel(p: Exclude<Game['panel'], null>): void {
+    this.setPanel(this.panel === p ? null : p);
+  }
+
   selectBuild(kind: string): void {
+    if (!this.world.isBuildingUnlocked(kind)) {
+      this.notify('warn', `${BUILDING[kind].name} is locked — research it first`);
+      this.setPanel('research');
+      return;
+    }
     if (this.tool.type === 'build' && this.tool.kind === kind) this.setTool({ type: 'select' });
     else this.setTool({ type: 'build', kind });
   }

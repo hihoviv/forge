@@ -110,7 +110,8 @@ export function Inspector({ game }: { game: Game }) {
             >
               <option value="">{c.auto ? 'Automatic (from input)' : '— choose —'}</option>
               {recipesFor(def.crafter!.categories).map((r) => (
-                <option key={r.id} value={r.id}>
+                <option key={r.id} value={r.id} disabled={!w.isRecipeUnlocked(r.id)}>
+                  {w.isRecipeUnlocked(r.id) ? '' : '🔒 '}
                   {r.name} · {r.inputs.map((x) => `${x.amount} ${itemName(x.item)}`).join(' + ')} → {r.outputs.map((x) => `${x.amount} ${itemName(x.item)}`).join(' + ')} ({r.time}s)
                 </option>
               ))}
