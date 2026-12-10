@@ -2,9 +2,10 @@ import { feedProblem } from '../sim/transfer';
 import { fmtNum } from './format';
 import { BELT_SPACING } from '../sim/constants';
 import type { Dir, Entity } from '../core/types';
-import { DIR_NAMES } from '../core/types';
+import { DIR_NAMES, DX, DY } from '../core/types';
 import { BUILDING } from '../data/buildings';
-import { itemName } from '../data/items';
+import { ITEM, itemName } from '../data/items';
+import { MEGA_STAGES } from '../data/megaproject';
 import { RECIPE } from '../data/recipes';
 import { RESEARCH_BY_ID } from '../data/research';
 import type { World } from '../sim/world';
@@ -169,7 +170,8 @@ export function explain(w: World, e: Entity): Explanation {
     if (b.blocked > 30) {
       const t = w.tf.get(e)!;
       const why = feedProblem(w, t.x, t.y, t.rot as Dir);
-      return { label: 'Backed up', tone: 'bad', detail: why ? `${why}. Re-drag the last belt so it points into an orange input arrow.` : 'Items reach the end of this belt and cannot move on. Check what it feeds — it may be full or not use these items.' };
+      if (why) return { label: 'Backed up', tone: 'bad', detail: `${why}. Re-drag the last belt so it points into an orange input arrow.` };
+      return { label: 'Backed up', tone: 'bad', detail: stuckReason(w, t.x + DX[t.rot], t.y + DY[t.rot], b.items[frontIndex(b.pos)]) };
     }
     if (b.moved > 0) return { label: 'Flowing', tone: 'good', detail: `${b.moved} items/s passed in the last second (max ${fmtNum(b.speed / BELT_SPACING)}).` };
     return { label: b.items.length ? 'Stationary' : 'Empty', tone: 'idle', detail: '' };
@@ -177,4 +179,38 @@ export function explain(w: World, e: Entity): Explanation {
   if (w.sellers.has(e)) return { label: 'Accepting freight', tone: 'good', detail: 'Belts delivering into any side are sold at market prices.' };
   if (w.storages.has(e)) return { label: 'Storing', tone: 'good', detail: 'Accepts belts on every side. Use a Robotic Arm to unload.' };
   return { label: '', tone: 'idle', detail: '' };
+}
+
+function frontIndex(pos: number[]): number {
+  let k = 0;
+  for (let i = 1; i < pos.length; i++) if (pos[i] > pos[k]) k = i;
+  return k;
+}
+
+/** Why the item at the end of a belt cannot enter what the belt points into. */
+function stuckReason(w: World, x: number, y: number, item: string | undefined): string {
+  const generic = 'Items reach the end of this belt and cannot move on. Check what it feeds — it may be full or not use these items.';
+  if (!item || !w.inBounds(x, y)) return generic;
+  const e = w.entityAt(x, y);
+  if (!e) return 'Nothing is at the end of this belt to take the items.';
+  if (w.belts.has(e) || w.tunnels.has(e) || w.splitters.has(e)) return 'The next belt is full: the jam is further down the line.';
+  const t = w.tf.get(e)!;
+  const def = BUILDING[t.kind];
+  const name = ITEM[item]?.name ?? item;
+  if (def.mega) {
+    const st = MEGA_STAGES[w.mega.stage];
+    if (!st) return `The Grand Observatory is finished and takes no more ${name}.`;
+    return (st.needs[item] ?? 0) > 0 ? `The ${st.name} stage already has all the ${name} it needs. Send the other materials.` : `The ${st.name} stage does not need ${name}. It needs ${Object.keys(st.needs).map((k) => ITEM[k].name).join(', ')}.`;
+  }
+  const c = w.crafters.get(e);
+  if (c) {
+    const r = c.recipe ? RECIPE[c.recipe] : null;
+    const ingredient = !!r && r.inputs.some((s) => s.item === item);
+    if (!ingredient && ITEM[item]?.fuel && !def.crafter?.electric && def.crafter?.fuelSlots) return `${def.name}'s firebox is full of fuel. It burns more once it works.`;
+    if (r && !ingredient) return `${def.name} (${r.name}) does not use ${name}. Change its recipe, or send ${name} elsewhere.`;
+    return `${def.name} has all the ${name} it can hold. It is waiting for other ingredients, power/fuel, or room for its output.`;
+  }
+  if (def.lab) return `The labs do not need ${name} for the current research.`;
+  if (w.storages.has(e)) return `${def.name} is full. Unload it with a Robotic Arm.`;
+  return generic;
 }
