@@ -40,7 +40,7 @@ export function newContractState(): ContractState {
 }
 
 /** items a player can currently obtain: raw ores plus outputs of unlocked recipes */
-function obtainable(w: World): string[] {
+export function obtainable(w: World): string[] {
   const set = new Set<string>(['iron_ore', 'copper_ore', 'coal', 'stone', 'sand']);
   for (const r of RECIPES) if (w.isRecipeUnlocked(r.id)) for (const o of r.outputs) set.add(o.item);
   return ITEMS.map((i) => i.id).filter((id) => set.has(id));

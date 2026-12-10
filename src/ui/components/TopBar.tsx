@@ -1,3 +1,4 @@
+import { ITEM } from '../../data/items';
 import { SavePanel } from './SavePanel';
 import { useState } from 'react';
 import type { Game } from '../../game/game';
@@ -53,6 +54,7 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
         <span className={'sun ' + (isNight ? 'moon' : '')} />
         <span className="mono">Day {day} · {String(hours).padStart(2, '0')}:{String(mins).padStart(2, '0')}</span>
       </div>
+      {w.events.active && <EventChip game={game} />}
       <div className="speed">
         {SPEEDS.map((s) => (
           <button key={s} className={game.sim.speed === s ? 'on' : ''} onClick={() => game.setSpeed(s)} title={s === 0 ? 'Pause (Space)' : `${s}× speed (, and . to step)`}>
@@ -147,6 +149,21 @@ export function TopBar({ game, panel, toggle, onExit }: { game: Game; panel: Pan
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** active market event with countdown */
+function EventChip({ game }: { game: Game }) {
+  const ev = game.world.events.active!;
+  const left = Math.max(0, Math.ceil((ev.end - game.world.tick) / 60));
+  const pct = Math.round(Math.abs(ev.mult - 1) * 100);
+  return (
+    <div className={'event-chip ' + ev.kind} title={ev.kind === 'boom' ? 'Market boom: this item sells for more until the timer runs out' : 'Market glut: this item sells for less until the timer runs out. Storage Depots can hold stock meanwhile.'}>
+      <span>{ev.kind === 'boom' ? '▲' : '▼'}</span>
+      <span>{ITEM[ev.item].name}</span>
+      <b className="mono">{ev.kind === 'boom' ? '+' : '−'}{pct}%</b>
+      <span className="mono muted">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
     </div>
   );
 }

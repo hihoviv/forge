@@ -336,3 +336,7 @@ kbd { font-family: var(--mono); font-size: 0.75rem; background: #0e1115; border:
 /* tabs keep each category short: let tooltips escape instead of scrolling */
 .catalog { overflow: visible; }
 .cat-items { flex-wrap: wrap; }
+.event-chip { display: flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; padding: 0.2rem 0.55rem; border-radius: 999px; border: 1px solid; white-space: nowrap; }
+.event-chip.boom { color: #7ee2a4; border-color: rgba(70, 209, 125, 0.45); background: rgba(70, 209, 125, 0.1); }
+.event-chip.glut { color: #ff9aa0; border-color: rgba(229, 72, 77, 0.45); background: rgba(229, 72, 77, 0.1); }
+@media (max-width: 1180px) { .event-chip > span:nth-child(2) { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; } }

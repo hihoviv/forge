@@ -1,3 +1,4 @@
+import { eventMult, newEventState, type EventState } from './events';
 import { Registry } from '../core/ecs';
 import { DX, DY, NO_ENTITY, type Dir, type Entity } from '../core/types';
 import { BUILDING } from '../data/buildings';
@@ -93,6 +94,8 @@ export class World {
   research = { done: new Set<string>(), active: null as string | null, delivered: {} as Record<string, number> };
   /** market saturation multiplier per item (1 = base price) */
   market: Record<string, number> = {};
+  /** timed price swings (career) */
+  events: EventState = newEventState();
   contracts: ContractState = newContractState();
   /** active challenge scenario (career rules), or null */
   scenario: ScenarioState | null = null;
@@ -664,7 +667,7 @@ export class World {
 
   /** current market price: base price × saturation (selling a lot of one item depresses its price) */
   itemPrice(item: string): number {
-    return (ITEM[item]?.price ?? 0) * (this.market[item] ?? 1);
+    return (ITEM[item]?.price ?? 0) * (this.market[item] ?? 1) * eventMult(this, item);
   }
   /** called for every unit sold */
   marketSold(item: string): void {

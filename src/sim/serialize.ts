@@ -1,3 +1,4 @@
+import type { EventState } from './events';
 import { syncFluidShares } from './systems/fluids';
 import type { Dir } from '../core/types';
 import type { BeltC, CrafterC, DrillC, GeneratorC, InserterC, SensorC, SellerC, SplitterC, StorageC, TunnelC } from './components';
@@ -51,6 +52,7 @@ export interface SaveFile {
   ui?: { tutorialStep?: number };
   research?: { done: string[]; active: string | null; delivered: Record<string, number> };
   market?: Record<string, number>;
+  events?: EventState;
   contracts?: import('./contracts').ContractState;
   scenario?: import('./scenario').ScenarioState | null;
 }
@@ -135,6 +137,7 @@ export function serializeWorld(w: World, name: string): SaveFile {
     builtTotal: { ...w.builtTotal },
     research: { done: [...w.research.done], active: w.research.active, delivered: { ...w.research.delivered } },
     market: { ...w.market },
+    events: structuredClone(w.events),
     contracts: clone(w.contracts),
     scenario: w.scenario ? { ...w.scenario } : null,
   };
@@ -174,6 +177,7 @@ export function deserializeWorld(save: SaveFile, terrain?: TerrainData): World {
   w.builtTotal = { ...save.builtTotal };
   if (save.research) w.research = { done: new Set(save.research.done), active: save.research.active, delivered: { ...save.research.delivered } };
   w.market = { ...(save.market ?? {}) };
+  if (save.events) w.events = structuredClone(save.events);
   if (save.contracts) w.contracts = JSON.parse(JSON.stringify(save.contracts));
   if (save.scenario) w.scenario = { ...save.scenario };
   return w;

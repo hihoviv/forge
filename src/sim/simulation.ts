@@ -10,6 +10,7 @@ import { upkeepSecond } from './systems/upkeep';
 import { fluidSecond, fluidSystem } from './systems/fluids';
 import { scenarioSecond } from './scenario';
 import { contractsSecond } from './contracts';
+import { eventsSecond } from './events';
 import { crafterSystem, drillSystem, machineSecond, outputSystem } from './systems/machines';
 import type { World } from './world';
 
@@ -34,6 +35,7 @@ export function tickWorld(w: World): void {
     fluidSecond(w);
     splitterSecond(w);
     w.marketSecond();
+    eventsSecond(w);
     contractsSecond(w);
     scenarioSecond(w);
     w.stats.roll(w.mode === 'sandbox' ? 0 : w.credits);
