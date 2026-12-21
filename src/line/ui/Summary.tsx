@@ -10,9 +10,9 @@ function describe(p: Plan, s: Suggestion): { title: string; effect: string } {
   const pay = s.paybackDays === null ? 'It does not pay for itself at these prices.' : s.cost > 0 ? `Pays for itself in ${days(s.paybackDays)}.` : '';
   const gain = `${whole(s.after.perDay)} a day, ${s.profitGain >= 0 ? `${money(p.currency, s.profitGain)} more` : `${money(p.currency, -s.profitGain)} less`} profit.`;
   switch (s.kind) {
-    case 'reach-target': return { title: `Add ${buys}`, effect: `Reaches the target: ${gain} ${s.cost ? `Costs ${money(p.currency, s.cost)}.` : ''} ${pay}` };
+    case 'reach-target': return { title: `Add ${buys}`, effect: `Reaches the target on paper: ${gain} ${s.cost ? `Costs ${money(p.currency, s.cost)}.` : ''} ${pay}` };
     case 'add-machine': return { title: `Start with ${buys}`, effect: `${gain} ${s.cost ? `Costs ${money(p.currency, s.cost)}.` : ''} ${pay}` };
-    case 'speed-up': return { title: `Or cut ${name(s.step!).name.toLowerCase()} to ${duration(s.cycleSec!)}`, effect: `Reaches the target without a new machine: ${gain}` };
+    case 'speed-up': return { title: `Or cut ${name(s.step!).name.toLowerCase()} to ${duration(s.cycleSec!)}`, effect: `Reaches the target on paper without a new machine: ${gain}` };
     case 'spare': return { title: `Free up one ${name(s.step!).machine.toLowerCase()}`, effect: `${name(s.step!).name} still keeps up with ${plural(name(s.step!).machines - 1, 'machine')}.` };
   }
 }
@@ -25,6 +25,7 @@ export function Summary({ plan, analysis: a, edit }: { plan: Plan; analysis: Ana
   return (
     <section className="panel" aria-label="Results">
       <h2>What to change</h2>
+      {ideas.length > 0 && <p className="quiet">Worked out from averages. <a href={`#/${plan.id}/simulate`}>See what helps on a simulated day</a> before you buy.</p>}
       {ideas.length === 0 && <p className="quiet">{a.blocked ? 'Fix the problem above to see suggestions.' : 'Nothing. The line covers the target with no machine to spare.'}</p>}
       <ul className="ideas">
         {ideas.map((s) => {

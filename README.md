@@ -10,10 +10,10 @@ FORGE is a planner for small workshops: bakeries, furniture makers, anyone who m
 
 - **Line.** Draws the line, works out what every step can make, and names the one that limits you. Suggests changes with their cost, extra profit and payback time. Apply one with a click, undo it with another.
 - **Materials.** Costs, prices and units for everything you buy, make and sell.
-- **Simulate.** Runs up to 40 working days with random delays and breakdowns. Play one back, see where work piles up, and see the range you can expect instead of one number.
+- **Simulate.** Runs up to 40 working days with random delays and breakdowns. Play one back, see where work piles up, and see the range you can expect instead of one number. It then tries extra machines and extra storage room in simulated days and recommends what actually helped.
 - **Compare.** Puts up to four versions of a plan side by side.
 
-Plans are saved in your browser and never uploaded. You can save them as files, export to a spreadsheet, or print.
+Plans are saved in your browser and never uploaded. You can save them as files, copy a link that contains the whole plan, export to a spreadsheet, or print.
 
 The three examples use made-up numbers and say so on screen.
 
@@ -46,7 +46,7 @@ Built with TypeScript, React and Vite. The planner has no chart or state library
 
 - One finished product per plan, and one step per material.
 - People are counted as a cost. The simulator does not check whether one person is needed in two places.
-- Every simulated run starts with an empty line, so the first day looks worse than a steady week.
-- Plans live in one browser. Move them between computers with *Save as a file*.
+- Advice from simulated days covers machines and storage room, not faster batches or longer days. Extra room is not priced.
+- Plans live in one browser. Move them between computers with a link or a file.
 
 See [CHANGELOG.md](CHANGELOG.md), [DEVELOPMENT.md](DEVELOPMENT.md) and [AI_USAGE.md](AI_USAGE.md).

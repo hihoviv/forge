@@ -2,6 +2,9 @@ import { Rng } from '../../core/rng';
 import type { Plan, Step } from '../model/plan';
 import { analyse, goodPerBatch } from './analyse';
 
+/** working days run before the measured one when days carry on from each other */
+const WARM_DAYS = 3;
+
 /** What a step's machines spend their time on. */
 export const STATES = ['working', 'waiting', 'full', 'down'] as const;
 export type MachineState = (typeof STATES)[number];
@@ -80,7 +83,8 @@ class Heap {
 }
 
 /**
- * Discrete-event simulation of one run of the line, starting empty. Machines take a batch of inputs, work for a
+ * Discrete-event simulation of one run of the line, starting empty or, with `carryOver`, from the work
+ * earlier days left behind. Machines take a batch of inputs, work for a
  * varying time, may break down, and put good output into a limited store. Same plan and seed = same result.
  */
 export function simulate(p: Plan, hours: number, seed: number): SimResult {
@@ -88,7 +92,8 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
   if (a.blocked) throw new Error(a.problems[0].text);
   const end = hours * 3600;
   const steps = a.order.map((id) => p.steps.find((s) => s.id === id)!);
-  const expected = steps.reduce((n, s) => n + (end / s.cycleSec) * s.machines, 0);
+  const warm = p.carryOver ? WARM_DAYS * p.hoursPerDay * 3600 : 0;
+  const expected = steps.reduce((n, s) => n + ((warm + end) / s.cycleSec) * s.machines, 0);
   if (expected > MAX_BATCHES) throw new Error(`That run has about ${Math.round(expected / 1e6)} million batches, too many to simulate. Choose fewer hours.`);
 
   const rng = new Rng(seed);
@@ -114,11 +119,16 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
   const time = steps.map(() => STATES.map(() => new Float64Array(SLICES)));
   const trace: StepTrace[] = steps.map(() => ({ share: { working: 0, waiting: 0, full: 0, down: 0 }, slices: { working: [], waiting: [], full: [], down: [] }, stock: [], made: 0, scrapped: 0, breakdowns: 0 }));
   const shipped: number[] = [];
-  let firstOutSec: number | null = null, batches = 0, seq = 0, t = 0, slice = 0;
+  let firstOutSec: number | null = null, batches = 0, seq = 0, t = -warm, slice = 0;
   const heap = new Heap();
   const order = steps.map((_, i) => i);
 
   const advance = (to: number) => {
+    if (t < 0) {
+      t = Math.min(to, 0);
+      if (to < 0) return;
+      stock[product] = 0; // the days before do not count
+    }
     while (slice < SLICES) {
       const edge = slice === SLICES - 1 ? end : (slice + 1) * sliceSec;
       const dt = Math.min(to, edge) - t;
@@ -171,7 +181,7 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
     if (e.kind === 'fail') {
       working[i]--;
       down[i]++;
-      trace[i].breakdowns++;
+      if (t >= 0) trace[i].breakdowns++;
       heap.push({ ...e, t: t + exp(s.repairMin * 60), seq: seq++, kind: 'repaired', ttf: exp(mtbf[i]) });
       continue;
     }
@@ -187,9 +197,11 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
     // whole items stay whole: round the scrap up or down at random so the average is right
     const g = Number.isInteger(s.output.qty) ? Math.floor(good[i]) + (rng.next() < good[i] % 1 ? 1 : 0) : good[i];
     stock[i] += g;
-    trace[i].made += g;
-    trace[i].scrapped += s.output.qty - g;
-    if (i === product && g > 0) firstOutSec ??= t;
+    if (t >= 0) {
+      trace[i].made += g;
+      trace[i].scrapped += s.output.qty - g;
+    }
+    if (t >= 0 && i === product && g > 0) firstOutSec ??= t;
     idle[i].push(e.ttf);
     startAll();
   }

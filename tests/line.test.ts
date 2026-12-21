@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { analyse } from '../src/line/engine/analyse';
 import { simulate, spread, STATES } from '../src/line/engine/simulate';
+import { improve } from '../src/line/engine/improve';
 import { suggest } from '../src/line/engine/suggest';
 import { insertAfter, makeInHouse, removeStep } from '../src/line/model/edit';
 import { planCsv } from '../src/line/model/csv';
 import { EXAMPLES } from '../src/line/model/examples';
 import { planFromForgeSave } from '../src/line/model/fromForge';
 import { blankPlan, newStep, parsePlan, removeMaterial, type Plan, type Step } from '../src/line/model/plan';
+import { packPlan, unpackPlan } from '../src/line/model/share';
 import { deleteBroken, loadAll, loadPlan, savePlan, type Store } from '../src/line/store/plans';
 import { money, whole } from '../src/line/ui/format';
 import { layout } from '../src/line/ui/layout';
@@ -230,6 +232,44 @@ describe('editing the line', () => {
     expect(analyse(plan).order[0]).toBe(step);
     expect(analyse(plan).bought).toEqual({});
     expect(removeStep(plan, step)).toEqual(p);
+  });
+});
+
+describe('advice tested in simulated days', () => {
+  it('carries work over from the day before, so nothing is lost to starting up', () => {
+    // B needs 120 s a unit: 300 in 10 hours once running, one fewer when it first waits for A
+    const p = twoStep({ buffer: 5 });
+    expect(simulate(p, 10, 1).total).toBe(299);
+    const next = simulate({ ...p, carryOver: true }, 10, 1);
+    expect(next.total).toBe(300);
+    expect(next.steps.b.made).toBe(300);
+    expect(next.steps.b.share.working).toBeCloseTo(1);
+    expect(parsePlan(JSON.parse(JSON.stringify({ ...p, carryOver: true }))).plan.carryOver).toBe(true);
+  });
+  it('recommends the change that works and prices it', () => {
+    const p = { ...twoStep({ buffer: 50 }), target: { material: 'done', perDay: 400 } };
+    const r = improve(p, 1);
+    expect(r.singles[0].moves).toEqual([{ step: 'b', machines: 1 }]);
+    expect(r.combined).toMatchObject({ moves: [{ step: 'b', machines: 1 }], hit: 1, cost: 1000 });
+    expect(improve(r.combined!.plan, 1).combined).toBeNull();
+  });
+  it('does not sell the bakery an oven that changes nothing', () => {
+    const p = example('bakery'), oven = p.steps.find((s) => s.name === 'Bake')!.id;
+    const r = improve(p, 1);
+    expect(r.singles.some((t) => 'machines' in t.moves[0] && t.moves[0].step === oven)).toBe(false);
+    expect(r.combined!.typical).toBeGreaterThan(r.now.typical);
+  });
+});
+
+describe('share links', () => {
+  it('carries a whole plan, and refuses a cut-off link', async () => {
+    const p = { ...example('stools'), name: 'Hocker & Söhne 🪑' };
+    const text = await packPlan(p);
+    expect(text).toMatch(/^[\w-]+$/);
+    expect(text.length).toBeLessThan(2000);
+    expect(await unpackPlan(text)).toEqual({ plan: p, repairs: [] });
+    await expect(unpackPlan(text.slice(0, 200))).rejects.toThrow(/damaged/);
+    await expect(unpackPlan('')).rejects.toThrow(/damaged/);
   });
 });
 

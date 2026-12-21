@@ -6,11 +6,14 @@
 - **Line planner**, now the main page. Describe a production line; see its limit, costs and profit.
 - **Suggestions** with cost, extra profit and payback time, applied in one click.
 - **Day simulator** with random delays, breakdowns and full storage. Plays back over the diagram and reports the range over up to 40 runs.
+- **Advice tested in simulated days**: tries extra machines and storage room, and finds a set that reaches the target 9 days in 10 where it can.
+- **Days that carry on** from the work left the evening before.
+- **Share links** that hold the whole plan, with nothing sent to a server.
 - **Comparison** of up to four plans.
 - **Import from the original game**: open a factory exported from FORGE and see its limit.
 - Undo and redo, automatic saving, plan files, spreadsheet export, printing, light and dark themes, phone layout.
 - Recovery of damaged plans: bad values are repaired and listed; unreadable plans can be downloaded before removal.
-- 23 tests for the planner.
+- 27 tests for the planner.
 
 ### Changed
 - The original game moved from `index.html` to `game.html`. Its rules and saves are unchanged.

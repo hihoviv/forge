@@ -54,6 +54,8 @@ export interface Plan {
   target: { material: string; perDay: number };
   hoursPerDay: number;
   wagePerHour: number;
+  /** each day carries on from the work left the evening before; otherwise it starts with nothing in progress */
+  carryOver?: true;
   updatedAt: number;
   /** set on built-in examples: their numbers are illustrative */
   example?: true;
@@ -177,7 +179,7 @@ export function parsePlan(x: unknown): { plan: Plan; repairs: string[] } {
       schema: 1, id: str(x.id, newId()), name: str(x.name, 'Untitled line'), currency: typeof x.currency === 'string' ? x.currency.slice(0, 4) : '$',
       materials, steps, target: { material: target, perDay: num(x.target.perDay, LIMITS.perDay, 100, 'Daily target') },
       hoursPerDay: num(x.hoursPerDay, LIMITS.hoursPerDay, 8, 'Hours per day'), wagePerHour: num(x.wagePerHour, LIMITS.money, 0, 'Wage'),
-      updatedAt: typeof x.updatedAt === 'number' ? x.updatedAt : Date.now(), ...(x.example === true ? { example: true as const } : {}),
+      updatedAt: typeof x.updatedAt === 'number' ? x.updatedAt : Date.now(), ...(x.carryOver === true ? { carryOver: true as const } : {}), ...(x.example === true ? { example: true as const } : {}),
     },
     repairs,
   };

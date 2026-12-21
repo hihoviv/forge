@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { analyse } from '../engine/analyse';
 import { planCsv } from '../model/csv';
 import { EXAMPLES } from '../model/examples';
 import { isForgeSave, planFromForgeSave } from '../model/fromForge';
 import { blankPlan, newId, parsePlan, type Plan } from '../model/plan';
+import { packPlan, unpackPlan } from '../model/share';
 import { deleteBroken, deletePlan, loadAll, savePlan } from '../store/plans';
 import { CompareView } from './CompareView';
 import { useConfirm, useName } from './fields';
@@ -49,7 +50,7 @@ function ThemeButton() {
   );
 }
 
-function PlanPage({ id, tab, onOpen }: { id: string; tab: Tab; onOpen: (p: Plan, notes?: string[]) => void }) {
+function PlanPage({ id, tab, onOpen, onNote }: { id: string; tab: Tab; onOpen: (p: Plan, notes?: string[]) => void; onNote: (text: string) => void }) {
   const { plan, edit, undo, redo, canUndo, canRedo, saveFailed, flush } = usePlan(id);
   // a new line opens on its only step, ready to fill in
   const [selected, setSelected] = useState<string | null>(() => (plan?.steps.length === 1 ? plan.steps[0].id : null));
@@ -71,6 +72,13 @@ function PlanPage({ id, tab, onOpen }: { id: string; tab: Tab; onOpen: (p: Plan,
 
   if (!plan || !analysis) return <><header className="top"><a className="mark" href="#/">FORGE</a></header><main className="page home"><h1>This plan is not in this browser.</h1><p className="lede">It may have been deleted, or made on another computer.</p><div className="actions"><a className="btn" href="#/">Back to your plans</a></div></main></>;
   const copy = () => { flush(); onOpen({ ...plan, id: newId(), name: `${plan.name} copy`.slice(0, 80), updatedAt: Date.now() }); };
+  const share = async () => {
+    const link = `${location.origin}${location.pathname}#/share/${await packPlan(plan)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      onNote('Link copied. Anyone who has it can open their own copy of this plan, prices included.');
+    } catch { onNote(`This browser did not allow copying. Here is the link: ${link}`); }
+  };
   return (
     <>
       <header className="top">
@@ -84,6 +92,7 @@ function PlanPage({ id, tab, onOpen }: { id: string; tab: Tab; onOpen: (p: Plan,
             <summary>More</summary>
             <div>
               <button type="button" onClick={copy}>Copy this plan</button>
+              <button type="button" onClick={() => void share()}>Copy a link to share</button>
               <button type="button" onClick={() => download(`${plan.name}.forge-line.json`, 'application/json', JSON.stringify(plan, null, 2))}>Save as a file</button>
               <button type="button" onClick={() => download(`${plan.name}.csv`, 'text/csv', planCsv(plan, analysis))} disabled={analysis.blocked}>Export to a spreadsheet</button>
               <button type="button" onClick={() => window.print()}>Print</button>
@@ -98,7 +107,7 @@ function PlanPage({ id, tab, onOpen }: { id: string; tab: Tab; onOpen: (p: Plan,
       <main>
         {tab === 'line' && <LineView plan={plan} analysis={analysis} edit={edit} selected={selected} onSelect={setSelected} />}
         {tab === 'materials' && <MaterialsView plan={plan} edit={edit} />}
-        {tab === 'simulate' && <SimulateView plan={plan} analysis={analysis} />}
+        {tab === 'simulate' && <SimulateView plan={plan} edit={edit} />}
         {tab === 'compare' && <CompareView plan={plan} onCopy={copy} />}
       </main>
     </>
@@ -162,14 +171,26 @@ function Home({ onOpen, onError }: { onOpen: (p: Plan, notes?: string[]) => void
             {EXAMPLES.map((e) => { const p = e.make(); return <li key={e.id}><button type="button" onClick={() => onOpen(p)}><strong>{p.name}</strong><span>{e.blurb}</span></button></li>; })}
           </ul>
         </section>
-        <p className="quiet foot">Plans stay in this browser and are never uploaded. FORGE began as a factory game, and <a href="game.html">the game is still here</a>. Export a factory from it and open the file above to see its bottleneck.</p>
+        <p className="quiet foot">Plans stay in this browser and are never uploaded. They only leave it if you share a link or a file. FORGE began as a factory game, and <a href="game.html">the game is still here</a>. Export a factory from it and open the file above to see its bottleneck.</p>
       </main>
       {confirm.dialog}
     </>
   );
 }
 
-export function App() {
+/** A fault in one screen must not leave a blank page. */
+class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return <main className="page home"><h1>Something went wrong on this page.</h1><p className="lede">Your plan is saved in this browser. Reload to carry on.</p><div className="actions"><button type="button" className="btn primary" onClick={() => location.reload()}>Reload</button><a className="btn" href="#/" onClick={() => this.setState({ failed: false })}>Back to your plans</a></div></main>;
+  }
+}
+
+export const App = () => <Guard><Pages /></Guard>;
+
+function Pages() {
   const [route, setRoute] = useState(readRoute);
   const [notice, setNotice] = useState<{ text: string[]; err: boolean; on: string | null } | null>(null); // `on`: the page it belongs to
   useEffect(() => {
@@ -182,10 +203,30 @@ export function App() {
     setNotice(notes.length ? { text: notes, err: false, on: p.id } : null);
     go(p.id);
   };
+  const packed = location.hash.startsWith('#/share/') ? location.hash.slice(8) : null;
+  useEffect(() => {
+    if (packed === null) return;
+    let live = true;
+    // replace the link in the history, so going back does not add another copy
+    const leave = (id: string | null) => { history.replaceState(null, '', id ? `#/${id}/line` : '#/'); setRoute(readRoute()); };
+    unpackPlan(packed).then(({ plan, repairs }) => {
+      if (!live) return;
+      const p = { ...plan, id: newId(), updatedAt: Date.now() };
+      savePlan(p);
+      setNotice({ text: ['This is your own copy of a shared plan. Changes you make are not sent back.', ...repairs], err: false, on: p.id });
+      leave(p.id);
+    }).catch((e: Error) => {
+      if (!live) return;
+      setNotice({ text: [e.name === 'QuotaExceededError' ? 'The shared plan could not be stored: this browser’s storage is full.' : e.message], err: true, on: null });
+      leave(null);
+    });
+    return () => { live = false; };
+  }, [packed]);
+  if (packed !== null) return <main className="page"><p className="lede" role="status">Opening the shared plan…</p></main>;
   return (
     <>
       {notice?.on === route.id && <div className={`banner notice${notice.err ? ' err' : ''}`} role={notice.err ? 'alert' : 'status'}><ul>{notice.text.map((t, i) => <li key={i}>{t}</li>)}</ul><button type="button" className="link" onClick={() => setNotice(null)}>Dismiss</button></div>}
-      {route.id ? <PlanPage key={route.id} id={route.id} tab={route.tab} onOpen={onOpen} /> : <Home onOpen={onOpen} onError={(t) => setNotice({ text: [t], err: true, on: null })} />}
+      {route.id ? <PlanPage key={route.id} id={route.id} tab={route.tab} onOpen={onOpen} onNote={(t) => setNotice({ text: [t], err: false, on: route.id })} /> : <Home onOpen={onOpen} onError={(t) => setNotice({ text: [t], err: true, on: null })} />}
     </>
   );
 }

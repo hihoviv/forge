@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { Analysis } from '../engine/analyse';
+import { analyse, type Analysis } from '../engine/analyse';
 import type { SimReply, SimRequest } from '../engine/sim.worker';
+import type { Improvement } from '../engine/improve';
 import { SLICES, STATES, type SimResult, type Spread } from '../engine/simulate';
 import { materialName, type Plan } from '../model/plan';
 import { Diagram, STATE_LABEL } from './Diagram';
 import { duration, pct, qty, whole } from './format';
+import { TestedFixes } from './TestedFixes';
+import type { Edit } from './usePlan';
 
-/** Run the simulation off the main thread; a newer request cancels an older one. */
+/** Run the simulation off the main thread; a newer request cancels an older one. `of` is the plan the results belong to. */
 function useSimulation(plan: Plan, hours: number, seed: number, goal: number) {
-  const [state, setState] = useState<{ reply: SimReply | null; busy: boolean }>({ reply: null, busy: true });
+  const [state, setState] = useState<{ reply: Exclude<SimReply, { improvement: Improvement }> | null; fixes: Improvement | null; busy: boolean; of: Plan }>({ reply: null, fixes: null, busy: true, of: plan });
   useEffect(() => {
-    setState((s) => ({ ...s, busy: true }));
+    setState((s) => ({ ...s, fixes: null, busy: true }));
     const w = new Worker(new URL('../engine/sim.worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = (e: MessageEvent<SimReply>) => setState({ reply: e.data, busy: false });
-    w.onerror = () => setState({ reply: { error: 'The simulation could not start in this browser.' }, busy: false });
+    w.onmessage = ({ data }: MessageEvent<SimReply>) => setState((s) => ('improvement' in data ? { ...s, fixes: data.improvement } : { reply: data, fixes: null, busy: false, of: plan }));
+    w.onerror = () => setState({ reply: { error: 'The simulation could not start in this browser.' }, fixes: null, busy: false, of: plan });
     w.postMessage({ plan, hours, seed, goal } satisfies SimRequest);
     return () => w.terminate();
   }, [plan, hours, seed, goal]);
@@ -69,7 +72,7 @@ function findings(p: Plan, a: Analysis, r: SimResult, s: Spread, goal: number): 
   const out: string[] = [];
   const paper = Math.min(goal, (a.maxPerDay / p.hoursPerDay) * r.hours);
   if (r.firstOutSec === null) out.push('Nothing was finished. The run is shorter than the time it takes to get through the line.');
-  else if (s.typical < paper * 0.98) out.push(`On paper this run should finish ${whole(paper)}. It loses ${whole(paper - s.typical)} of them, and the first one only leaves after ${duration(r.firstOutSec)}.`);
+  else if (s.typical < paper * 0.98) out.push(`On paper this run should finish ${whole(paper)}. It loses ${whole(paper - s.typical)} of them${p.carryOver ? ' to breakdowns, uneven batches and steps waiting for each other' : `, and the first one only leaves after ${duration(r.firstOutSec)}`}.`);
   const busy = a.order.map((id) => ({ id, v: r.steps[id].share.working + r.steps[id].share.down })).sort((x, y) => y.v - x.v)[0];
   const name = (id: string) => p.steps.find((x) => x.id === id)!.name;
   if (busy) out.push(`${name(busy.id)} was the busiest step, in use or being repaired ${pct(busy.v)} of the time.`);
@@ -80,11 +83,12 @@ function findings(p: Plan, a: Analysis, r: SimResult, s: Spread, goal: number): 
   return out;
 }
 
-export function SimulateView({ plan, analysis }: { plan: Plan; analysis: Analysis }) {
+export function SimulateView({ plan, edit }: { plan: Plan; edit: Edit }) {
   const [hours, setHours] = useState(plan.hoursPerDay);
   const [seed, setSeed] = useState(1);
   const goal = (plan.target.perDay * hours) / plan.hoursPerDay;
-  const { reply, busy } = useSimulation(plan, hours, seed, goal);
+  const { reply, fixes, busy, of } = useSimulation(plan, hours, seed, goal);
+  const analysis = useMemo(() => analyse(of), [of]);
   const [slice, setSlice] = useState(SLICES - 1);
   const [playing, setPlaying] = useState(false);
 
@@ -96,7 +100,7 @@ export function SimulateView({ plan, analysis }: { plan: Plan; analysis: Analysi
   useEffect(() => { if (slice >= SLICES - 1) setPlaying(false); }, [slice]);
 
   const ok = reply && 'result' in reply ? reply : null;
-  const notes = useMemo(() => (ok ? findings(plan, analysis, ok.result, ok.spread, goal) : []), [ok, plan, analysis, goal]);
+  const notes = useMemo(() => (ok ? findings(of, analysis, ok.result, ok.spread, goal) : []), [ok, of, analysis, goal]);
   const choices = [...new Set([plan.hoursPerDay / 2, plan.hoursPerDay, plan.hoursPerDay * 5])];
 
   if (reply && 'error' in reply) return <div className="page"><h1 className="err">{reply.error}</h1><p className="lede">Fix this on the Line tab, or choose a shorter run.</p>{hours !== plan.hoursPerDay && <button type="button" className="btn" onClick={() => setHours(plan.hoursPerDay)}>Back to one day</button>}</div>;
@@ -109,13 +113,20 @@ export function SimulateView({ plan, analysis }: { plan: Plan; analysis: Analysi
       <div className="headline">
         <div aria-live="polite">
           <h1>A simulated {hours === plan.hoursPerDay ? 'day' : `${qty(hours)}-hour run`} finishes about {whole(s.typical)}{always ? ', enough for the target.' : <>, not {whole(goal)}.</>}</h1>
-          <p>{always ? `All ${s.runs} simulated runs reached ${whole(goal)}.` : never ? `None of ${s.runs} simulated runs reached ${whole(goal)}.` : `${pct(s.hit)} of ${s.runs} simulated runs reached ${whole(goal)}.`} Every run starts with an empty line.</p>
+          <p>{always ? `All ${s.runs} simulated runs reached ${whole(goal)}.` : never ? `None of ${s.runs} simulated runs reached ${whole(goal)}.` : `${pct(s.hit)} of ${s.runs} simulated runs reached ${whole(goal)}.`} {plan.carryOver ? 'Every run carries on from the work of earlier days.' : 'Every run starts with an empty line.'}</p>
         </div>
         <div className="setup">
           <div className="field">
             <label htmlFor="run">Length of run</label>
             <select id="run" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
               {choices.map((h) => <option key={h} value={h}>{h === plan.hoursPerDay ? 'One day' : h < plan.hoursPerDay ? 'Half a day' : 'Five days without stopping'} ({qty(h)} h)</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="start">The day starts with</label>
+            <select id="start" value={plan.carryOver ? 'carry' : 'empty'} onChange={(e) => { const { carryOver: _, ...rest } = plan; edit(e.target.value === 'carry' ? { ...rest, carryOver: true } : rest); }}>
+              <option value="empty">An empty line</option>
+              <option value="carry">Yesterday’s work</option>
             </select>
           </div>
           <button type="button" className="btn" disabled={busy} onClick={() => setSeed(seed + 1000)}>{busy ? 'Simulating…' : 'Try different luck'}</button>
@@ -126,13 +137,14 @@ export function SimulateView({ plan, analysis }: { plan: Plan; analysis: Analysi
         <input type="range" min={0} max={SLICES - 1} value={slice} aria-label="Time in the run" aria-valuetext={duration((slice + 1) * r.sliceSec)} onChange={(e) => { setPlaying(false); setSlice(Number(e.target.value)); }} />
         <output>{duration((slice + 1) * r.sliceSec)}<span>{whole(r.shipped[slice])} finished</span></output>
       </div>
-      <Diagram plan={plan} analysis={analysis} selected={null} onSelect={() => {}} sim={{ result: r, slice }} />
+      <Diagram plan={of} analysis={analysis} selected={null} onSelect={() => {}} sim={{ result: r, slice }} />
       <p className="legend">{STATES.map((st) => <span key={st} className={`key ${st}`}>{STATE_LABEL[st]}</span>)}<span>Numbers between steps are items waiting there.</span></p>
       <div className="split">
         <div className="main">
           <OutputChart r={r} goal={goal} slice={slice} />
         </div>
         <section className="panel" aria-label="What happened">
+          <TestedFixes plan={of} result={fixes} edit={edit} />
           <h2>What happened</h2>
           <ul className="notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>
           <h2>{s.runs} runs with different luck</h2>
@@ -144,7 +156,7 @@ export function SimulateView({ plan, analysis }: { plan: Plan; analysis: Analysi
               {analysis.order.map((id) => {
                 const sh = r.steps[id].share;
                 const text = STATES.filter((st) => sh[st] >= 0.005).map((st) => `${STATE_LABEL[st]} ${pct(sh[st])}`).join(', ');
-                return <tr key={id}><th scope="row">{plan.steps.find((x) => x.id === id)!.name}</th><td title={text}><span className="mix" aria-hidden="true">{STATES.map((st) => <i key={st} className={st} style={{ flexGrow: sh[st] }} />)}</span><span className="sr">{text}</span></td><td>{pct(sh.working)}</td></tr>;
+                return <tr key={id}><th scope="row">{of.steps.find((x) => x.id === id)!.name}</th><td title={text}><span className="mix" aria-hidden="true">{STATES.map((st) => <i key={st} className={st} style={{ flexGrow: sh[st] }} />)}</span><span className="sr">{text}</span></td><td>{pct(sh.working)}</td></tr>;
               })}
             </tbody>
           </table>

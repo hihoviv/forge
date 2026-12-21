@@ -48,7 +48,7 @@ function stools(): Plan {
 }
 
 export const EXAMPLES: { id: string; blurb: string; make: () => Plan }[] = [
-  { id: 'bakery', blurb: 'Five steps in a row. One oven holds the whole morning back.', make: bakery },
+  { id: 'bakery', blurb: 'Five steps in a row. The oven looks like the problem. Is it?', make: bakery },
   { id: 'stools', blurb: 'Two parts made side by side, then joined at one bench.', make: stools },
   { id: 'circuits', blurb: 'The circuit board chain from the original FORGE game.', make: circuitExample },
 ];
