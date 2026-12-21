@@ -1,0 +1,208 @@
+import { describe, expect, it } from 'vitest';
+import { analyse } from '../src/line/engine/analyse';
+import { simulate, spread, STATES } from '../src/line/engine/simulate';
+import { suggest } from '../src/line/engine/suggest';
+import { planCsv } from '../src/line/model/csv';
+import { EXAMPLES } from '../src/line/model/examples';
+import { planFromForgeSave } from '../src/line/model/fromForge';
+import { blankPlan, newStep, parsePlan, removeMaterial, type Plan, type Step } from '../src/line/model/plan';
+import { deleteBroken, loadAll, loadPlan, savePlan, type Store } from '../src/line/store/plans';
+import { makePlan } from '../src/sim/planner';
+import { flatWorld, must } from './helpers';
+import { serializeWorld } from '../src/sim/serialize';
+
+/** raw → A → half → B → done, with plain numbers that can be checked by hand */
+function twoStep(a: Partial<Step> = {}, b: Partial<Step> = {}): Plan {
+  const p = blankPlan();
+  p.materials = [
+    { id: 'raw', name: 'Raw', unit: 'kg', cost: 2, price: 0 }, { id: 'half', name: 'Half', unit: 'pcs', cost: 0, price: 0 }, { id: 'done', name: 'Done', unit: 'pcs', cost: 0, price: 10 },
+  ];
+  const s = (id: string, i: string, o: string, more: Partial<Step>): Step => ({ ...newStep(o), id, name: id.toUpperCase(), inputs: [{ material: i, qty: 1 }], variationPct: 0, people: 0, machinePrice: 1000, ...more });
+  p.steps = [s('a', 'raw', 'half', { cycleSec: 60, ...a }), s('b', 'half', 'done', { cycleSec: 120, ...b })];
+  return { ...p, target: { material: 'done', perDay: 480 }, hoursPerDay: 10, wagePerHour: 20 };
+}
+const example = (id: string) => EXAMPLES.find((e) => e.id === id)!.make();
+
+describe('line analysis', () => {
+  it('finds the bottleneck and the money by hand-checkable arithmetic', () => {
+    const p = twoStep({ people: 1, runCostPerHour: 6 });
+    const a = analyse(p);
+    expect(a.bottleneck).toBe('b');
+    expect(a.maxPerDay).toBeCloseTo(300); // 30/h for 10 h
+    expect(a.perDay).toBeCloseTo(300);
+    expect(a.loads.b.machinesNeeded).toBe(2);
+    expect(a.loads.a.load).toBeCloseTo(0.8); // 480 of 600
+    expect(a.costs).toEqual({ materials: 600, running: 30, labour: 200, total: 830 }); // 300 min of A at 6/h
+    expect(a.profit).toBeCloseTo(3000 - 830);
+  });
+  it('charges scrap to every step upstream', () => {
+    const a = analyse(twoStep({ scrapPct: 50 }, { scrapPct: 20 }));
+    expect(a.loads.b.runsPerUnit).toBeCloseTo(1.25);
+    expect(a.loads.a.runsPerUnit).toBeCloseTo(2.5);
+    expect(a.bought.raw).toBeCloseTo(2.5);
+  });
+  it('explains loops, double makers, missing makers and idle steps', () => {
+    const p = twoStep();
+    const loop = { ...p, steps: [{ ...p.steps[0], inputs: [{ material: 'done', qty: 1 }] }, p.steps[1]] };
+    expect(analyse(loop)).toMatchObject({ blocked: true, problems: [{ text: expect.stringMatching(/loop/) }] });
+    expect(analyse({ ...p, steps: [...p.steps, { ...p.steps[1], id: 'c' }] }).problems[0].text).toMatch(/both make Done/);
+    expect(analyse({ ...p, steps: [] }).problems[0].text).toMatch(/No step makes Done/);
+    const none = analyse(twoStep({ machines: 0 }));
+    expect(none).toMatchObject({ blocked: false, maxPerDay: 0, bottleneck: 'a', unitCost: 0 });
+    expect(none.problems[0].text).toMatch(/no machines/);
+  });
+  it('agrees with the original FORGE planner on the circuit board chain', () => {
+    const p = example('circuits');
+    const a = analyse(p);
+    const perMin = p.target.perDay / (p.hoursPerDay * 60);
+    for (const old of makePlan(flatWorld(16, 'sandbox'), 'circuit', perMin).steps) {
+      const s = p.steps.find((x) => x.output.material === old.item)!;
+      expect(a.loads[s.id].load * s.machines, old.item).toBeCloseTo(old.machines, 6);
+    }
+  });
+});
+
+describe('suggestions', () => {
+  it('buys exactly enough machines to reach the target, and prices them', () => {
+    const p = twoStep();
+    const s = suggest(p, analyse(p)).find((x) => x.kind === 'reach-target')!;
+    expect(s.machines).toEqual({ b: 1 });
+    expect(s.after.perDay).toBe(480);
+    expect(s.cost).toBe(1000);
+    expect(s.profitGain).toBeCloseTo(180 * 8); // 180 more units, 10 price − 2 material
+    expect(s.paybackDays).toBeCloseTo(1000 / 1440);
+  });
+  it('offers a faster cycle that lands on the target, and spots spare machines', () => {
+    const p = twoStep({ machines: 3 }, { cycleSec: 90 });
+    const all = suggest(p, analyse(p));
+    expect(all.find((x) => x.kind === 'speed-up')!.cycleSec).toBeCloseTo(75);
+    expect(all.find((x) => x.kind === 'speed-up')!.after.perDay).toBeCloseTo(480);
+    const spare = all.find((x) => x.kind === 'spare')!;
+    expect(spare.step).toBe('a');
+    expect(spare.after.maxPerDay).toBeCloseTo(analyse(p).maxPerDay);
+  });
+});
+
+describe('simulation', () => {
+  it('matches exact timing when nothing varies', () => {
+    const r = simulate(twoStep(), 1, 1);
+    expect(r.firstOutSec).toBe(180);
+    expect(r.total).toBe(29); // 180 s, then one every 120 s up to 3600
+    expect(r.steps.b.share.working).toBeCloseTo((3600 - 60) / 3600, 6);
+  });
+  it('approaches the calculated capacity on long runs with breakdowns, scrap and variation', () => {
+    const p = twoStep({ buffer: 50, uptimePct: 95 }, { scrapPct: 10, uptimePct: 85, repairMin: 10, variationPct: 30, buffer: 5 });
+    const hours = 2000;
+    const perHour = analyse(p).maxPerDay / p.hoursPerDay;
+    expect(simulate(p, hours, 7).total / hours / perHour).toBeGreaterThan(0.97);
+    expect(simulate(p, hours, 7).total / hours / perHour).toBeLessThan(1.02);
+  });
+  it('conserves material and accounts for all machine time in every example', () => {
+    for (const { id, make } of EXAMPLES) {
+      const p = make();
+      const r = simulate(p, 8, 3);
+      for (const s of p.steps) {
+        const tr = r.steps[s.id];
+        expect(STATES.reduce((n, k) => n + tr.share[k], 0), `${id} ${s.name}`).toBeCloseTo(1, 6);
+        expect(Math.min(...tr.stock)).toBeGreaterThanOrEqual(0);
+        expect(tr.stock.length).toBe(240);
+        const taken = tr.made - tr.stock.at(-1)!;
+        const users = p.steps.flatMap((c) => c.inputs.filter((i) => i.material === s.output.material).map((i) => ({ c, qty: i.qty })));
+        const batches = users.reduce((n, u) => n + ((r.steps[u.c.id].made + r.steps[u.c.id].scrapped) / u.c.output.qty) * u.qty, 0);
+        const inProgress = users.reduce((n, u) => n + u.c.machines * u.qty, 0);
+        expect(taken, `${id} ${s.name}`).toBeGreaterThanOrEqual(batches - 1e-6);
+        expect(taken, `${id} ${s.name}`).toBeLessThanOrEqual(batches + inProgress + 1e-6);
+      }
+    }
+  });
+  it('stops at a full store, never locks up on a tiny one, and repeats exactly for a seed', () => {
+    const full = simulate(twoStep({ buffer: 4 }), 10, 1);
+    expect(Math.max(...full.steps.a.stock)).toBeLessThanOrEqual(4);
+    expect(full.steps.a.share.full).toBeGreaterThan(0.4);
+    const p = twoStep({ buffer: 0, output: { material: 'half', qty: 12 } });
+    p.steps[1].inputs[0].qty = 20;
+    expect(simulate(p, 10, 1).total).toBeGreaterThan(200);
+    const same = example('stools');
+    expect(simulate(same, 8, 5)).toEqual(simulate(same, 8, 5));
+    expect(simulate(same, 8, 6)).not.toEqual(simulate(same, 8, 5));
+  });
+  it('shares a common part fairly between two users', () => {
+    const p = twoStep({ cycleSec: 30 });
+    p.materials.push({ id: 'x', name: 'X', unit: 'pcs', cost: 0, price: 0 }, { id: 'y', name: 'Y', unit: 'pcs', cost: 0, price: 0 });
+    p.steps[1].inputs = [{ material: 'x', qty: 1 }, { material: 'y', qty: 1 }];
+    p.steps.push(...['x', 'y'].map((o) => ({ ...p.steps[0], id: o, cycleSec: 10, inputs: [{ material: 'half', qty: 1 }], output: { material: o, qty: 1 } })));
+    expect(simulate(p, 10, 1).total).toBeGreaterThan(290);
+  });
+  it('reports the spread over many days, and refuses runs that are too long', () => {
+    const p = example('bakery');
+    const s = spread(p, 10, 480, 20, 1);
+    expect(s.low).toBeLessThanOrEqual(s.typical);
+    expect(s.typical).toBeLessThanOrEqual(s.high);
+    expect(s.high).toBeLessThanOrEqual(analyse(p).maxPerDay);
+    expect(s.hit).toBe(0);
+    expect(() => simulate(twoStep({ cycleSec: 0.1 }), 168, 1)).toThrow(/too many/);
+  });
+});
+
+describe('plan files and storage', () => {
+  const mem = (init: Record<string, string> = {}): Store => {
+    const m = new Map(Object.entries(init));
+    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; } };
+  };
+  it('round-trips every example without repairs', () => {
+    for (const e of EXAMPLES) {
+      const p = e.make();
+      expect(parsePlan(JSON.parse(JSON.stringify(p)))).toEqual({ plan: p, repairs: [] });
+      expect(analyse(p).problems.filter((x) => x.level === 'error')).toEqual([]);
+    }
+  });
+  it('repairs bad values, says so, and rejects things that are not plans', () => {
+    const p = JSON.parse(JSON.stringify(twoStep()));
+    p.steps[0].cycleSec = -5;
+    p.steps[0].machines = 'three';
+    p.steps[1].inputs.push({ material: 'ghost', qty: 1 });
+    p.steps.push(null, { id: 'z' });
+    const r = parsePlan(p);
+    expect(r.plan.steps.length).toBe(2);
+    expect(r.plan.steps[0]).toMatchObject({ cycleSec: 0.1, machines: 1 });
+    expect(r.plan.steps[1].inputs.length).toBe(1);
+    expect(r.repairs.length).toBe(5);
+    expect(analyse(r.plan).blocked).toBe(false);
+    for (const bad of [null, 4, [], {}, { materials: [], steps: [], target: {}, schema: 1 }, { ...twoStep(), schema: 2 }]) expect(() => parsePlan(bad)).toThrow();
+  });
+  it('saves, loads and keeps unreadable entries for recovery', () => {
+    const s = mem({ 'forge.plan.bad': '{oops', 'forge.scenarioBest': '{}' });
+    const p = twoStep();
+    savePlan(p, s);
+    expect(loadPlan(p.id, s)).toEqual(p);
+    expect(loadPlan('bad', s)).toBeNull();
+    const lib = loadAll(s);
+    expect(lib.plans.map((x) => x.id)).toEqual([p.id]);
+    expect(lib.broken).toEqual([{ key: 'forge.plan.bad', raw: '{oops' }]);
+    deleteBroken('forge.plan.bad', s);
+    expect(loadAll(s).broken).toEqual([]);
+  });
+  it('will not remove a material the line depends on', () => {
+    const p = twoStep();
+    expect(removeMaterial(p, 'half')).toBe(p);
+    expect(removeMaterial(p, 'raw').steps[0].inputs).toEqual([]);
+  });
+  it('writes CSV that spreadsheets read safely', () => {
+    const p = twoStep({ name: '=HYPERLINK("x")' });
+    const csv = planCsv(p, analyse(p));
+    expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
+    expect(csv.split('\r\n')[2]).toMatch(/^B,Workstation,1,2,120,Done,480,300,160$/);
+  });
+  it('opens a factory saved in the game', () => {
+    const w = flatWorld(32, 'sandbox');
+    for (const [kind, recipe, y] of [['furnace', 'smelt_iron', 2], ['furnace', 'smelt_iron', 6], ['press', 'press_iron_plate', 10], ['press', 'press_gear', 14]] as const) {
+      const e = must(w.build(kind, 4, y, 0));
+      w.setRecipe(e, recipe);
+    }
+    const { plan } = planFromForgeSave(JSON.parse(JSON.stringify(serializeWorld(w, 'Gears'))));
+    expect(plan).toMatchObject({ name: 'Gears', target: { material: 'iron_gear' } });
+    expect(plan.steps.find((s) => s.output.material === 'iron_ingot')!.machines).toBe(2);
+    expect(analyse(plan)).toMatchObject({ blocked: false });
+    expect(() => planFromForgeSave({ entities: [] })).toThrow(/no running machines/);
+  });
+});
