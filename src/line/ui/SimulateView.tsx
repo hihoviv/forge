@@ -8,6 +8,7 @@ import { Diagram, STATE_LABEL } from './Diagram';
 import { duration, pct, qty, whole } from './format';
 import { TestedFixes } from './TestedFixes';
 import type { Edit } from './usePlan';
+import { usePlayback } from './usePlayback';
 
 /** Run the simulation off the main thread; a newer request cancels an older one. `of` is the plan the results belong to. */
 function useSimulation(plan: Plan, hours: number, seed: number, goal: number) {
@@ -75,6 +76,8 @@ function findings(p: Plan, a: Analysis, r: SimResult, s: Spread, goal: number): 
   else if (s.typical < paper * 0.98) out.push(`On paper this run should finish ${whole(paper)}. It loses ${whole(paper - s.typical)} of them${p.carryOver ? ' to breakdowns, uneven batches and steps waiting for each other' : `, and the first one only leaves after ${duration(r.firstOutSec)}`}.`);
   const busy = a.order.map((id) => ({ id, v: r.steps[id].share.working + r.steps[id].share.down })).sort((x, y) => y.v - x.v)[0];
   const name = (id: string) => p.steps.find((x) => x.id === id)!.name;
+  const team = r.team.reduce((x, y) => x + y, 0) / (r.team.length || 1);
+  if (p.team) out.push(`Your ${p.team === 1 ? 'one person was' : `team of ${p.team} was`} working ${pct(team)} of the time.${team > 0.9 ? ' There was no slack left for anything else.' : ''}`);
   if (busy) out.push(`${name(busy.id)} was the busiest step, in use or being repaired ${pct(busy.v)} of the time.`);
   const pile = p.steps.filter((x) => x.buffer === null && x.output.material !== p.target.material && r.steps[x.id]).map((x) => ({ x, n: r.steps[x.id].stock.at(-1)! })).sort((q, w) => w.n - q.n)[0];
   if (pile && pile.n > pile.x.output.qty * 5) out.push(`${whole(pile.n)} ${materialName(p, pile.x.output.material).toLowerCase()} are left piled up after ${pile.x.name.toLowerCase()}. Give it a storage limit to stop it running ahead.`);
@@ -89,15 +92,8 @@ export function SimulateView({ plan, edit }: { plan: Plan; edit: Edit }) {
   const goal = (plan.target.perDay * hours) / plan.hoursPerDay;
   const { reply, fixes, busy, of } = useSimulation(plan, hours, seed, goal);
   const analysis = useMemo(() => analyse(of), [of]);
-  const [slice, setSlice] = useState(SLICES - 1);
-  const [playing, setPlaying] = useState(false);
+  const { slice, playing, toggle, seek } = usePlayback(SLICES - 1);
 
-  useEffect(() => {
-    if (!playing) return;
-    const t = setInterval(() => setSlice((i) => Math.min(SLICES - 1, i + 1)), 80);
-    return () => clearInterval(t);
-  }, [playing]);
-  useEffect(() => { if (slice >= SLICES - 1) setPlaying(false); }, [slice]);
 
   const ok = reply && 'result' in reply ? reply : null;
   const notes = useMemo(() => (ok ? findings(of, analysis, ok.result, ok.spread, goal) : []), [ok, of, analysis, goal]);
@@ -133,12 +129,12 @@ export function SimulateView({ plan, edit }: { plan: Plan; edit: Edit }) {
         </div>
       </div>
       <div className="transport">
-        <button type="button" className="btn primary" onClick={() => { if (!playing && slice >= SLICES - 1) setSlice(0); setPlaying(!playing); }}>{playing ? 'Pause' : 'Play the run'}</button>
-        <input type="range" min={0} max={SLICES - 1} value={slice} aria-label="Time in the run" aria-valuetext={duration((slice + 1) * r.sliceSec)} onChange={(e) => { setPlaying(false); setSlice(Number(e.target.value)); }} />
+        <button type="button" className="btn primary" onClick={toggle}>{playing ? 'Pause' : 'Play the run'}</button>
+        <input type="range" min={0} max={SLICES - 1} value={slice} aria-label="Time in the run" aria-valuetext={duration((slice + 1) * r.sliceSec)} onChange={(e) => seek(Number(e.target.value))} />
         <output>{duration((slice + 1) * r.sliceSec)}<span>{whole(r.shipped[slice])} finished</span></output>
       </div>
-      <Diagram plan={of} analysis={analysis} selected={null} onSelect={() => {}} sim={{ result: r, slice }} />
-      <p className="legend">{STATES.map((st) => <span key={st} className={`key ${st}`}>{STATE_LABEL[st]}</span>)}<span>Numbers between steps are items waiting there.</span></p>
+      <Diagram plan={of} analysis={analysis} sim={{ result: r, slice, playing }} />
+      <p className="legend">{STATES.filter((st) => st !== 'nobody' || of.team).map((st) => <span key={st} className={`key ${st}`}>{STATE_LABEL[st]}</span>)}<span>Numbers between steps are items waiting there.</span></p>
       <div className="split">
         <div className="main">
           <OutputChart r={r} goal={goal} slice={slice} />

@@ -1,6 +1,6 @@
 import { analyse } from '../engine/analyse';
 import { addMaterial, insertAfter, makeInHouse, patchStep, removeStep } from '../model/edit';
-import { LIMITS, maker, material, materialName, type Plan, type Step } from '../model/plan';
+import { hands, LIMITS, maker, material, materialName, type Plan, type Step } from '../model/plan';
 import { DurationField, Field, NumBox, NumField, Stepper, TextField } from './fields';
 import type { Edit } from './usePlan';
 
@@ -91,7 +91,7 @@ export function StepEditor({ plan, step: s, edit, onSelect }: { plan: Plan; step
       <fieldset>
         <legend>What it costs</legend>
         <div className="pair">
-          <NumField label="People, all day" value={s.people} onChange={set('people')} limits={LIMITS.people} />
+          {plan.team ? <DurationField label="Hands-on time per batch" hint="How long one person is tied up at the start." value={hands(s)} limits={[0, s.cycleSec]} onChange={set('handsSec')} /> : <NumField label="People, all day" value={s.people} onChange={set('people')} limits={LIMITS.people} />}
           <NumField label="Running cost" value={s.runCostPerHour} onChange={set('runCostPerHour')} limits={LIMITS.money} before={plan.currency} after="per hour" />
         </div>
         <NumField label="Price of one more machine" value={s.machinePrice} onChange={set('machinePrice')} limits={LIMITS.money} before={plan.currency} />

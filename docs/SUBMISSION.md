@@ -12,32 +12,35 @@ Drafts to check and put in your own words. Items marked **AUTHOR** need you.
 
 **Why it stopped.** **AUTHOR**
 
-**What changed.** The game's bottleneck idea became a planning tool with four parts: line analysis with costed suggestions, a simulated working day, plan comparison, and import of factories from the original game.
+**What changed.** The game's bottleneck idea became a planning tool that starts from typed steps, finds whether a machine or the team is the limit, plays out a working day, tests fixes before recommending them, and compares plans. Factories from the original game still open in it.
 
-**The hard part.** Averages are too optimistic. The bakery example should make 391 loaves a day on paper; the typical simulated day finishes 234, because the line starts empty and steps wait for each other. The first version trusted the averages and recommended an $8,500 oven that made no difference in simulated days. Now every fix on the Simulate page is tested first. For the bakery, more room after proofing helps before any new oven does.
+**The hard part.** Averages are too optimistic. The bakery example should make 391 loaves a day on paper; the typical simulated day finishes 303, because the line starts empty and steps wait for each other. Getting the simulation right was harder still: an early version made a second oven look useless, and only watching the playback showed that half the proofing racks never ran. That was a fault in the simulator, now fixed and tested.
 
-**With another week.** Test it with real workshops, model people shared between steps, and support several products.
+**With another week.** Test it with real workshops, model different skills within a team, and support several products.
 
 ## Patch notes
 
 - New: line planner that names the step holding you back
+- New: type your steps and see the line
+- New: shared teams, so people can be the limit
 - New: suggestions with cost, extra profit and payback time
 - New: simulated working days with breakdowns, delays and full storage
 - New: advice tested in simulated days before it is recommended
 - New: share a plan with a link
 - New: compare plans side by side
 - New: open a factory from the original game
+- Fixed: machines can hold a finished batch, so simulated days are more accurate
 - Changed: the game now lives at `game.html`
 
 ## Video, about 2 minutes 30
 
 1. **0:00, before.** Open the original game. "This was FORGE: a factory game. It could find a bottleneck, but only in a factory that does not exist."
-2. **0:20, the idea.** Open the planner. "Now it does that for real workshops."
+2. **0:20, the idea.** Open the planner's front page. "Now it does that for real workshops. This bakery wants 480 loaves. Would you buy the oven?" Click the three choices.
 3. **0:30, the limit.** Open *Sourdough bakery*. Point at the yellow step. "It makes 391 of the 480 loaves we want. The oven holds it back. These are example numbers."
 4. **0:50, the fix.** Read the first suggestion, press *Apply*, then *Undo*.
-5. **1:10, a whole day.** Open *Simulate*, press *Play the run*. "On paper, 391. In a simulated day, about 234." Show *What would help*: "The oven alone would not have helped. More room after proofing does."
+5. **1:10, a whole day.** Open *Simulate*, press *Play the run*. "On paper, 391. In a simulated day, about 303." Show *What would help*: "The oven alone reaches the target about 1 day in 10. With one more rack, every day."
 6. **1:40, compare.** Copy the plan, add an oven in the copy, open *Compare*.
-7. **2:00, your own line.** *Plan a new line*, change one step, press *Add a step after this*.
+7. **1:55, your own line.** *Plan a new line*, type three steps, and watch the team become the limit.
 8. **2:15, close.** What you learned and what comes next. **AUTHOR**
 
 ## Before submitting

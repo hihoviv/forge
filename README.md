@@ -4,18 +4,19 @@
 
 FORGE is a planner for small workshops: bakeries, furniture makers, anyone who makes things in steps. You describe the steps, machines and times. It tells you which step limits your output, what a fix would cost and earn, and what a whole working day looks like once start-up, queues and breakdowns are counted.
 
-![The line planner showing an oak stool workshop limited by the leg sanding step](docs/after.jpg)
+![The front page: a bakery compared under three choices, playing back a simulated day](docs/after.jpg)
 
 ## What it does
 
-- **Line.** Draws the line, works out what every step can make, and names the one that limits you. Suggests changes with their cost, extra profit and payback time. Apply one with a click, undo it with another.
+- **Start by typing.** Write steps as `Bake, 35 min for 24, 2 machines` and the line appears as you type.
+- **Line.** Draws the line, works out what every step can make, and names what limits you: a machine, or the people who share the work. Suggests changes with their cost, extra profit and payback time. Apply one with a click, undo it with another.
 - **Materials.** Costs, prices and units for everything you buy, make and sell.
-- **Simulate.** Runs up to 40 working days with random delays and breakdowns. Play one back, see where work piles up, and see the range you can expect instead of one number. It then tries extra machines and extra storage room in simulated days and recommends what actually helped.
+- **Simulate.** Runs up to 40 working days with random delays and breakdowns. Play one back, see where work piles up, and see the range you can expect instead of one number. It then tries extra machines, people and storage room in simulated days and recommends what actually helped.
 - **Compare.** Puts up to four versions of a plan side by side.
 
 Plans are saved in your browser and never uploaded. You can save them as files, copy a link that contains the whole plan, export to a spreadsheet, or print.
 
-The three examples use made-up numbers and say so on screen.
+The four examples use made-up numbers and say so on screen.
 
 ## Run it
 
@@ -45,7 +46,7 @@ Built with TypeScript, React and Vite. The planner has no chart or state library
 ## Known limits
 
 - One finished product per plan, and one step per material.
-- People are counted as a cost. The simulator does not check whether one person is needed in two places.
+- A shared team moves between steps instantly, everyone can do every job, and repairs take none of their time.
 - Advice from simulated days covers machines and storage room, not faster batches or longer days. Extra room is not priced.
 - Plans live in one browser. Move them between computers with a link or a file.
 

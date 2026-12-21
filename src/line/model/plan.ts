@@ -36,6 +36,8 @@ export interface Step {
   buffer: number | null;
   /** people working this step for the whole day */
   people: number;
+  /** seconds of a person's time each batch takes at its start; absent = the whole batch. Used with a shared team. */
+  handsSec?: number;
   /** price of one more machine */
   machinePrice: number;
   /** energy, wear and consumables per machine per running hour */
@@ -54,6 +56,8 @@ export interface Plan {
   target: { material: string; perDay: number };
   hoursPerDay: number;
   wagePerHour: number;
+  /** size of one team that shares every step; absent = each step has its own `people` */
+  team?: number;
   /** each day carries on from the work left the evening before; otherwise it starts with nothing in progress */
   carryOver?: true;
   updatedAt: number;
@@ -73,6 +77,8 @@ export const LIMITS = {
   repairMin: [0.1, 1440],
   buffer: [0, 1e7],
   people: [0, 999],
+  handsSec: [0, 7 * 86400],
+  team: [1, 500],
   money: [0, 1e9],
   perDay: [0.01, 1e8],
   hoursPerDay: [0.5, 24],
@@ -98,6 +104,9 @@ export function blankPlan(): Plan {
 }
 
 export const maker = (p: Plan, material: string): Step | undefined => p.steps.find((s) => s.output.material === material);
+/** A person's time per batch, in seconds */
+export const hands = (s: Step): number => Math.min(s.cycleSec, s.handsSec ?? s.cycleSec);
+export const headcount = (p: Plan): number => p.team ?? p.steps.reduce((n, s) => n + s.people, 0);
 export const material = (p: Plan, id: string): Material | undefined => p.materials.find((m) => m.id === id);
 export const materialName = (p: Plan, id: string): string => material(p, id)?.name ?? 'Unknown material';
 
@@ -164,6 +173,7 @@ export function parsePlan(x: unknown): { plan: Plan; repairs: string[] } {
       repairMin: num(s.repairMin, LIMITS.repairMin, 15, `${name}: repair time`),
       buffer: s.buffer === null ? null : num(s.buffer, LIMITS.buffer, 0, `${name}: storage`),
       people: num(s.people, LIMITS.people, 0, `${name}: people`),
+      ...(s.handsSec === undefined ? {} : { handsSec: num(s.handsSec, LIMITS.handsSec, 0, `${name}: hands-on time`) }),
       machinePrice: num(s.machinePrice, LIMITS.money, 0, `${name}: machine price`),
       runCostPerHour: num(s.runCostPerHour, LIMITS.money, 0, `${name}: running cost`),
     });
@@ -179,7 +189,7 @@ export function parsePlan(x: unknown): { plan: Plan; repairs: string[] } {
       schema: 1, id: str(x.id, newId()), name: str(x.name, 'Untitled line'), currency: typeof x.currency === 'string' ? x.currency.slice(0, 4) : '$',
       materials, steps, target: { material: target, perDay: num(x.target.perDay, LIMITS.perDay, 100, 'Daily target') },
       hoursPerDay: num(x.hoursPerDay, LIMITS.hoursPerDay, 8, 'Hours per day'), wagePerHour: num(x.wagePerHour, LIMITS.money, 0, 'Wage'),
-      updatedAt: typeof x.updatedAt === 'number' ? x.updatedAt : Date.now(), ...(x.carryOver === true ? { carryOver: true as const } : {}), ...(x.example === true ? { example: true as const } : {}),
+      updatedAt: typeof x.updatedAt === 'number' ? x.updatedAt : Date.now(), ...(x.team === undefined ? {} : { team: Math.round(num(x.team, LIMITS.team, 1, 'Team size')) }), ...(x.carryOver === true ? { carryOver: true as const } : {}), ...(x.example === true ? { example: true as const } : {}),
     },
     repairs,
   };

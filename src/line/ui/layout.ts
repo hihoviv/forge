@@ -7,7 +7,7 @@ export interface Placed { id: string; x: number; y: number }
 export interface Edge { from: string; to: string; material: string; path: string; lx: number; ly: number; flat: boolean }
 
 /** Columns by distance from the raw materials, sized to fit `avail` pixels when they can. Copes with loops. */
-export function layout(p: Plan, avail: number): { nodes: Placed[]; edges: Edge[]; width: number; height: number; nodeW: number } {
+export function layout(p: Plan, avail: number): { nodes: Placed[]; edges: Edge[]; width: number; height: number; nodeW: number; gap: number } {
   const depth = new Map<string, number>();
   const walk = (id: string, seen: Set<string>): number => {
     if (depth.has(id)) return depth.get(id)!;
@@ -30,8 +30,8 @@ export function layout(p: Plan, avail: number): { nodes: Placed[]; edges: Edge[]
   const cols: string[][] = Array.from({ length: last + 1 }, () => []);
   for (const s of p.steps) cols[depth.get(s.id)!].push(s.id);
   const n = cols.length;
-  const GAP_X = Math.min(92, Math.max(66, avail / n / 4));
-  const NODE_W = Math.floor(Math.min(230, Math.max(180, (avail - 2 * PAD - (n - 1) * GAP_X) / n)));
+  const GAP_X = Math.min(92, Math.max(56, avail / n / 4));
+  const NODE_W = Math.floor(Math.min(230, Math.max(avail < 700 ? 180 : 150, (avail - 2 * PAD - (n - 1) * GAP_X) / n)));
   const rows = Math.max(1, ...cols.map((c) => c.length));
   const height = PAD * 2 + rows * NODE_H + (rows - 1) * GAP_Y;
   const pos = new Map<string, Placed>();
@@ -50,5 +50,5 @@ export function layout(p: Plan, avail: number): { nodes: Placed[]; edges: Edge[]
       const mid = x1 + GAP_X / 2;
       edges.push({ from: m.id, to: s.id, material: i.material, path: `M${x1} ${y1}H${mid}V${y2}H${x2 - 5}`, lx: mid, ly: y1 === y2 ? y1 - 4 : (y1 + y2) / 2, flat: y1 === y2 });
     }
-  return { nodes: [...pos.values()], edges, width: PAD * 2 + n * NODE_W + (n - 1) * GAP_X, height, nodeW: NODE_W };
+  return { nodes: [...pos.values()], edges, width: PAD * 2 + n * NODE_W + (n - 1) * GAP_X, height, nodeW: NODE_W, gap: GAP_X };
 }

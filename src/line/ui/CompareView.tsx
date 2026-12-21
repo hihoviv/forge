@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react';
 import { analyse, type Analysis } from '../engine/analyse';
-import { materialName, type Plan } from '../model/plan';
+import { headcount, materialName, type Plan } from '../model/plan';
 import { loadAll } from '../store/plans';
+import { limitName } from './LineView';
 import { days, money, qty, whole } from './format';
 
 interface Row { label: string; show: (p: Plan, a: Analysis) => string; value?: (p: Plan, a: Analysis) => number; better?: 1 | -1 }
 const ROWS: Row[] = [
   { label: 'Finished per day', show: (_, a) => whole(a.perDay), value: (_, a) => a.perDay, better: 1 },
   { label: 'Most it could make', show: (_, a) => whole(a.maxPerDay), value: (_, a) => a.maxPerDay, better: 1 },
-  { label: 'Held back by', show: (p, a) => p.steps.find((s) => s.id === a.bottleneck)?.name ?? '–' },
+  { label: 'Held back by', show: (p, a) => limitName(p, a) ?? '–' },
   { label: 'Profit per day', show: (p, a) => money(p.currency, a.profit), value: (_, a) => a.profit, better: 1 },
   { label: 'Cost to make one', show: (p, a) => money(p.currency, a.unitCost), value: (_, a) => a.unitCost, better: -1 },
-  { label: 'People', show: (p) => qty(p.steps.reduce((n, s) => n + s.people, 0)), value: (p) => p.steps.reduce((n, s) => n + s.people, 0), better: -1 },
+  { label: 'People', show: (p) => qty(headcount(p)), value: headcount, better: -1 },
   { label: 'Machines', show: (p) => qty(p.steps.reduce((n, s) => n + s.machines, 0)), value: (p) => p.steps.reduce((n, s) => n + s.machines, 0) },
   { label: 'Value of machines', show: (p, a) => money(p.currency, a.machineValue), value: (_, a) => a.machineValue, better: -1 },
   { label: 'Machines paid off in', show: (_, a) => (a.machineValue > 0 && a.profit > 0 ? days(a.machineValue / a.profit) : '–') },

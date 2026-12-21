@@ -1,4 +1,4 @@
-import { maker, material, materialName, type Plan, type Step } from '../model/plan';
+import { hands, headcount, maker, material, materialName, type Plan, type Step } from '../model/plan';
 
 export interface Problem {
   level: 'error' | 'warning';
@@ -29,6 +29,9 @@ export interface Analysis {
   loads: Record<string, StepLoad>;
   bottleneck: string | null;
   /** most good units a day the line can make */
+  /** a shared team's load, like a step's; null when each step has its own people. When the team is the limit, `bottleneck` is null. */
+  team: { load: number; supportsPerDay: number; needed: number } | null;
+  teamIsLimit: boolean;
   maxPerDay: number;
   /** what it will actually make: the target, or the maximum if that is lower */
   perDay: number;
@@ -66,7 +69,7 @@ function supplyOrder(p: Plan): string[] | null {
 export function analyse(p: Plan): Analysis {
   const problems: Problem[] = [];
   const out: Analysis = {
-    problems, blocked: false, order: [], loads: {}, bottleneck: null, maxPerDay: 0, perDay: 0, bought: {},
+    problems, blocked: false, order: [], loads: {}, bottleneck: null, team: null, teamIsLimit: false, maxPerDay: 0, perDay: 0, bought: {},
     costs: { materials: 0, running: 0, labour: 0, total: 0 }, revenue: 0, profit: 0, unitCost: 0,
     machineValue: p.steps.reduce((a, s) => a + s.machines * s.machinePrice, 0),
   };
@@ -119,6 +122,16 @@ export function analyse(p: Plan): Analysis {
     }
     if (r > 0 && s.machines === 0) problems.push({ level: 'error', step: s.id, text: `“${s.name}” has no machines, so nothing can be made.` });
   }
+  if (p.team) {
+    const perUnit = p.steps.reduce((n, s) => n + out.loads[s.id].runsPerUnit * hands(s), 0) / 3600;
+    const supportsPerDay = perUnit > 0 ? (p.team * p.hoursPerDay) / perUnit : Infinity;
+    out.team = { supportsPerDay, load: p.target.perDay / supportsPerDay, needed: Math.max(1, Math.ceil((p.target.perDay * perUnit) / p.hoursPerDay - 1e-9)) };
+    if (supportsPerDay < max) {
+      max = supportsPerDay;
+      out.teamIsLimit = true;
+      out.bottleneck = null;
+    }
+  }
   out.maxPerDay = max;
   out.perDay = Math.min(max, p.target.perDay);
 
@@ -127,9 +140,9 @@ export function analyse(p: Plan): Analysis {
 
   const c = out.costs;
   for (const [mat, qty] of Object.entries(out.bought)) c.materials += qty * out.perDay * (material(p, mat)?.cost ?? 0);
+  c.labour = headcount(p) * p.wagePerHour * p.hoursPerDay;
   for (const s of p.steps) {
     c.running += out.perDay * out.loads[s.id].runsPerUnit * (s.cycleSec / 3600) * s.runCostPerHour;
-    c.labour += s.people * p.wagePerHour * p.hoursPerDay;
   }
   c.total = c.materials + c.running + c.labour;
   const price = material(p, p.target.material)?.price ?? 0;

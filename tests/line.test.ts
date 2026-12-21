@@ -8,6 +8,7 @@ import { planCsv } from '../src/line/model/csv';
 import { EXAMPLES } from '../src/line/model/examples';
 import { planFromForgeSave } from '../src/line/model/fromForge';
 import { blankPlan, newStep, parsePlan, removeMaterial, type Plan, type Step } from '../src/line/model/plan';
+import { quickPlan, readSteps } from '../src/line/model/quick';
 import { packPlan, unpackPlan } from '../src/line/model/share';
 import { deleteBroken, loadAll, loadPlan, savePlan, type Store } from '../src/line/store/plans';
 import { money, whole } from '../src/line/ui/format';
@@ -105,7 +106,7 @@ describe('simulation', () => {
   });
   it('conserves material and accounts for all machine time in every example', () => {
     for (const { id, make } of EXAMPLES) {
-      const p = make();
+      const p = { ...make(), carryOver: undefined }; // from empty, so everything used was made that day
       const r = simulate(p, 8, 3);
       for (const s of p.steps) {
         const tr = r.steps[s.id];
@@ -117,7 +118,8 @@ describe('simulation', () => {
         const batches = users.reduce((n, u) => n + ((r.steps[u.c.id].made + r.steps[u.c.id].scrapped) / u.c.output.qty) * u.qty, 0);
         const inProgress = users.reduce((n, u) => n + u.c.machines * u.qty, 0);
         expect(taken, `${id} ${s.name}`).toBeGreaterThanOrEqual(batches - 1e-6);
-        expect(taken, `${id} ${s.name}`).toBeLessThanOrEqual(batches + inProgress + 1e-6);
+        const held = s.machines * s.output.qty; // finished, but still in the machine
+        expect(taken, `${id} ${s.name}`).toBeLessThanOrEqual(batches + inProgress + held + 1e-6);
       }
     }
   });
@@ -253,11 +255,69 @@ describe('advice tested in simulated days', () => {
     expect(r.combined).toMatchObject({ moves: [{ step: 'b', machines: 1 }], hit: 1, cost: 1000 });
     expect(improve(r.combined!.plan, 1).combined).toBeNull();
   });
-  it('does not sell the bakery an oven that changes nothing', () => {
+  it('sees that the oven alone, enough on paper, usually falls short in the bakery', () => {
     const p = example('bakery'), oven = p.steps.find((s) => s.name === 'Bake')!.id;
+    expect(suggest(p, analyse(p))[0].after.perDay).toBe(480);
     const r = improve(p, 1);
-    expect(r.singles.some((t) => 'machines' in t.moves[0] && t.moves[0].step === oven)).toBe(false);
-    expect(r.combined!.typical).toBeGreaterThan(r.now.typical);
+    expect(r.singles[0].moves).toEqual([{ step: oven, machines: 1 }]);
+    expect(r.singles[0].hit).toBeLessThan(0.5);
+    expect(r.combined!.moves).toHaveLength(2);
+    expect(r.combined!.hit).toBeGreaterThanOrEqual(0.9);
+  });
+  it('lets a machine hold its own batch: a small store after it does not stop the others', () => {
+    // four slow racks feeding a quick step through a store with room for one
+    const p = twoStep({ machines: 4, cycleSec: 3600, buffer: 1 }, { cycleSec: 60 });
+    const r = simulate(p, 10, 1);
+    expect(r.steps.a.share.working).toBeGreaterThan(0.9);
+    expect(r.total).toBeGreaterThanOrEqual(35);
+  });
+});
+
+describe('a team that shares the work', () => {
+  // each unit takes 60 s of a person at A and 30 s at B: 90 s, so one person manages 400 in 10 hours
+  const shared = (team: number) => ({ ...twoStep({ buffer: 20 }, { cycleSec: 60, handsSec: 30 }), team });
+  it('finds that people, not machines, are the limit, and what more people cost', () => {
+    const a = analyse(shared(1));
+    expect(a).toMatchObject({ teamIsLimit: true, bottleneck: null, maxPerDay: 400, team: { needed: 2 } });
+    expect(a.costs.labour).toBe(200);
+    expect(suggest(shared(1), a)[0]).toMatchObject({ kind: 'reach-target', people: 1, machines: {}, after: { perDay: 480 } });
+    expect(analyse(shared(2))).toMatchObject({ teamIsLimit: false, maxPerDay: 600 });
+  });
+  it('never has the simulated team in two places at once', () => {
+    const one = simulate(shared(1), 10, 1), two = simulate(shared(2), 10, 1);
+    expect(one.total).toBeGreaterThan(385);
+    expect(one.total).toBeLessThanOrEqual(400);
+    expect(two.total).toBeGreaterThan(580);
+    expect(Math.max(...one.team)).toBeLessThanOrEqual(1 + 1e-9);
+    expect(one.steps.a.share.nobody + one.steps.b.share.nobody).toBeGreaterThan(0.3);
+    const need = (one.steps.a.made * 60 + one.steps.b.made * 30) / 36000;
+    expect(one.team.reduce((x, y) => x + y, 0) / one.team.length).toBeCloseTo(need, 1);
+  });
+  it('advises another person when that is what helps, wages included', () => {
+    const r = improve(shared(1), 1);
+    expect(r.combined).toMatchObject({ moves: [{ people: 1 }], wages: 200, cost: 0 });
+    expect(parsePlan(JSON.parse(JSON.stringify(shared(1)))).plan).toMatchObject({ team: 1, steps: [{}, { handsSec: 30 }] });
+  });
+});
+
+describe('typing steps', () => {
+  it('reads them the way people write them', () => {
+    expect(readSteps('1. Mix dough, 20 min for 40\n\n- Proof 1 h 30 min for 24, 4 machines, 2 min hands-on\nBag: 24s x2\nGlaze - 1.5 minutes makes 3')).toEqual([
+      { name: 'Mix dough', cycleSec: 1200, qty: 40, machines: 1 },
+      { name: 'Proof', cycleSec: 5400, qty: 24, machines: 4, handsSec: 120 },
+      { name: 'Bag', cycleSec: 24, qty: 1, machines: 2 },
+      { name: 'Glaze', cycleSec: 90, qty: 3, machines: 1 },
+    ]);
+    expect(readSteps('Paint\n20 min\nWait, 0 min').map((s) => s.problem)).toEqual([expect.stringMatching(/time/), expect.stringMatching(/name/), expect.stringMatching(/range/)]);
+  });
+  it('turns them into a working plan that survives saving', () => {
+    const q = { product: 'Tote', perDay: 40, price: 24, materialCost: 5, team: 1, hoursPerDay: 8, wagePerHour: 18 };
+    const p = quickPlan(q, readSteps('Cut, 5 min for 5\nSew, 10 min'))!;
+    // 11 minutes of one person's time each
+    expect(analyse(p)).toMatchObject({ blocked: false, teamIsLimit: true });
+    expect(analyse(p).maxPerDay).toBeCloseTo(480 / 11);
+    expect(parsePlan(JSON.parse(JSON.stringify(p)))).toEqual({ plan: p, repairs: [] });
+    expect(quickPlan(q, readSteps('Cut'))).toBeNull();
   });
 });
 

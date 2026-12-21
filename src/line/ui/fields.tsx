@@ -68,10 +68,10 @@ export function NumBox({ label, value, onChange, limits, integer = false }: Omit
 const UNITS = { s: 1, min: 60, h: 3600 } as const;
 type Unit = keyof typeof UNITS;
 
-export function DurationField({ label, value, onChange, hint }: { label: string; value: number; onChange: (sec: number) => void; hint?: string }) {
+export function DurationField({ label, value, onChange, hint, limits = LIMITS.cycleSec }: { label: string; value: number; onChange: (sec: number) => void; hint?: string; limits?: readonly [number, number] }) {
   const [unit, setUnit] = useState<Unit>(value >= 7200 ? 'h' : value >= 60 ? 'min' : 's');
   const k = UNITS[unit];
-  const { error, props } = useNumber(value / k, (n) => onChange(n * k), [LIMITS.cycleSec[0] / k, LIMITS.cycleSec[1] / k], false);
+  const { error, props } = useNumber(value / k, (n) => onChange(n * k), [limits[0] / k, limits[1] / k], false);
   return (
     <Field label={label} hint={hint} error={error}>
       {(a) => (

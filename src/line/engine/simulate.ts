@@ -1,12 +1,12 @@
 import { Rng } from '../../core/rng';
-import type { Plan, Step } from '../model/plan';
+import { hands, type Plan, type Step } from '../model/plan';
 import { analyse, goodPerBatch } from './analyse';
 
 /** working days run before the measured one when days carry on from each other */
 const WARM_DAYS = 3;
 
 /** What a step's machines spend their time on. */
-export const STATES = ['working', 'waiting', 'full', 'down'] as const;
+export const STATES = ['working', 'waiting', 'full', 'down', 'nobody'] as const;
 export type MachineState = (typeof STATES)[number];
 
 export interface StepTrace {
@@ -29,6 +29,8 @@ export interface SimResult {
   total: number;
   firstOutSec: number | null;
   steps: Record<string, StepTrace>;
+  /** share of a shared team that is busy, per slice; empty without one */
+  team: number[];
   batches: number;
 }
 
@@ -40,7 +42,7 @@ interface Ev {
   t: number;
   seq: number;
   step: number;
-  kind: 'done' | 'fail' | 'repaired';
+  kind: 'done' | 'fail' | 'repaired' | 'free';
   /** work left in the current batch */
   left: number;
   /** running time until this machine's next breakdown */
@@ -110,14 +112,19 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
 
   const n = steps.length;
   const stock = new Array<number>(n).fill(0);
-  /** output space promised to batches in progress */
-  const reserved = new Array<number>(n).fill(0);
+  /** finished batches still sitting in their machine because the store is full */
+  const held: { good: number; ttf: number }[][] = steps.map(() => []);
   const idle: number[][] = steps.map((s, i) => Array.from({ length: s.machines }, () => (mtbf[i] === Infinity ? Infinity : exp(mtbf[i]))));
   const working = new Array<number>(n).fill(0), down = new Array<number>(n).fill(0), started = new Array<number>(n).fill(0);
-  const idleIsFull = new Array<boolean>(n).fill(false);
+  /** why empty machines stand still, as an index into STATES */
+  const idleWhy = new Array<number>(n).fill(1);
+  // shortcut: people move between steps instantly and do not repair machines; add walking and repair time if a real shop needs it
+  let free = p.team ?? Infinity;
+  const handsOn = steps.map(hands);
+  const busyTeam = new Float64Array(SLICES);
   const sliceSec = end / SLICES;
   const time = steps.map(() => STATES.map(() => new Float64Array(SLICES)));
-  const trace: StepTrace[] = steps.map(() => ({ share: { working: 0, waiting: 0, full: 0, down: 0 }, slices: { working: [], waiting: [], full: [], down: [] }, stock: [], made: 0, scrapped: 0, breakdowns: 0 }));
+  const trace: StepTrace[] = steps.map(() => ({ share: { working: 0, waiting: 0, full: 0, down: 0, nobody: 0 }, slices: { working: [], waiting: [], full: [], down: [], nobody: [] }, stock: [], made: 0, scrapped: 0, breakdowns: 0 }));
   const shipped: number[] = [];
   let firstOutSec: number | null = null, batches = 0, seq = 0, t = -warm, slice = 0;
   const heap = new Heap();
@@ -134,9 +141,11 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
       const dt = Math.min(to, edge) - t;
       for (let i = 0; i < n; i++) {
         time[i][0][slice] += dt * working[i];
-        time[i][idleIsFull[i] ? 2 : 1][slice] += dt * idle[i].length;
+        time[i][idleWhy[i]][slice] += dt * idle[i].length;
+        time[i][2][slice] += dt * held[i].length;
         time[i][3][slice] += dt * down[i];
       }
+      if (p.team) busyTeam[slice] += (dt * (p.team - free)) / (p.team * sliceSec);
       t += dt;
       if (to < edge) return;
       for (let i = 0; i < n; i++) trace[i].stock.push(stock[i]);
@@ -150,24 +159,40 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
     if (left <= ttf) heap.push({ t: t + left, seq: seq++, step, kind: 'done', left: 0, ttf: ttf - left });
     else heap.push({ t: t + ttf, seq: seq++, step, kind: 'fail', left: left - ttf, ttf: 0 });
   };
+  /** Put a finished batch in the store and free the machine; false when there is no room yet. */
+  const unload = (i: number, b: { good: number; ttf: number }): boolean => {
+    if (stock[i] + b.good > cap[i] + 1e-9) return false;
+    stock[i] += b.good;
+    if (t >= 0 && i === product && b.good > 0) firstOutSec ??= t;
+    idle[i].push(b.ttf);
+    return true;
+  };
   const startAll = () => {
     // whoever is furthest behind picks first, so steps that share a material get fair turns
     order.sort((x, y) => started[x] / runsPerUnit[x] - started[y] / runsPerUnit[y] || y - x);
     for (let again = true; again; ) {
       again = false;
       for (const i of order) {
+        while (held[i].length && unload(i, held[i][0])) {
+          held[i].shift();
+          again = true;
+        }
         if (!idle[i].length) continue;
         const s: Step = steps[i];
-        const space = stock[i] + reserved[i] + s.output.qty <= cap[i] + 1e-9;
         const fed = inputs[i].every((q) => stock[q.from] >= q.qty - 1e-9);
-        idleIsFull[i] = fed && !space;
-        if (!fed || !space) continue;
+        const person = free > 0 || handsOn[i] === 0;
+        idleWhy[i] = fed && !person ? 4 : 1;
+        if (!fed || !person) continue;
         for (const q of inputs[i]) stock[q.from] = Math.max(0, stock[q.from] - q.qty);
-        reserved[i] += s.output.qty;
         started[i]++;
         working[i]++;
         const v = s.variationPct / 100;
-        run(i, s.cycleSec * (v ? 1 + v * (2 * rng.next() - 1) : 1), idle[i].pop()!);
+        const pace = v ? 1 + v * (2 * rng.next() - 1) : 1;
+        if (p.team && handsOn[i] > 0) {
+          free--;
+          heap.push({ t: t + handsOn[i] * pace, seq: seq++, step: i, kind: 'free', left: 0, ttf: 0 });
+        }
+        run(i, s.cycleSec * pace, idle[i].pop()!);
         again = true;
       }
     }
@@ -178,6 +203,11 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
     const e = heap.pop();
     advance(e.t);
     const i = e.step, s = steps[i];
+    if (e.kind === 'free') {
+      free++;
+      startAll();
+      continue;
+    }
     if (e.kind === 'fail') {
       working[i]--;
       down[i]++;
@@ -193,16 +223,14 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
     }
     working[i]--;
     batches++;
-    reserved[i] -= s.output.qty;
     // whole items stay whole: round the scrap up or down at random so the average is right
     const g = Number.isInteger(s.output.qty) ? Math.floor(good[i]) + (rng.next() < good[i] % 1 ? 1 : 0) : good[i];
-    stock[i] += g;
     if (t >= 0) {
       trace[i].made += g;
       trace[i].scrapped += s.output.qty - g;
     }
-    if (t >= 0 && i === product && g > 0) firstOutSec ??= t;
-    idle[i].push(e.ttf);
+    const batch = { good: g, ttf: e.ttf };
+    if (held[i].length || !unload(i, batch)) held[i].push(batch);
     startAll();
   }
   advance(end);
@@ -214,7 +242,7 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
       trace[i].share[st] = trace[i].slices[st].reduce((x, y) => x + y, 0) / SLICES;
     });
   }
-  return { hours, sliceSec, shipped, total: stock[product], firstOutSec, steps: Object.fromEntries(steps.map((s, i) => [s.id, trace[i]])), batches };
+  return { hours, sliceSec, shipped, total: stock[product], firstOutSec, steps: Object.fromEntries(steps.map((s, i) => [s.id, trace[i]])), team: p.team ? Array.from(busyTeam) : [], batches };
 }
 
 export interface Spread {

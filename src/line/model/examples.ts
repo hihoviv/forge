@@ -47,8 +47,28 @@ function stools(): Plan {
   };
 }
 
+function candles(): Plan {
+  return {
+    schema: 1, id: newId(), name: 'One-person candle studio', currency: '$', example: true, updatedAt: Date.now(), team: 1,
+    materials: [
+      mat('wax', 'Soy wax', 'kg', 6.2), mat('jar', 'Jar and wick', 'pcs', 1.1), mat('box', 'Box', 'pcs', 0.45),
+      mat('melted', 'Melted wax', 'portions', 0), mat('poured', 'Poured candle', 'pcs', 0), mat('set', 'Set candle', 'pcs', 0),
+      mat('labelled', 'Labelled candle', 'pcs', 0), mat('candle', 'Boxed candle', 'pcs', 0, 14),
+    ],
+    steps: [
+      step('Melt', 'Wax melter', 1, 45, [['wax', 4.8]], ['melted', 24], { handsSec: 300, machinePrice: 420, runCostPerHour: 0.6, buffer: 48 }),
+      step('Pour', 'Pouring table', 1, 0.75, [['melted', 1], ['jar', 1]], ['poured', 1], { variationPct: 20, scrapPct: 2, buffer: 48 }),
+      step('Set', 'Cooling rack', 4, 120, [['poured', 24]], ['set', 24], { handsSec: 60, machinePrice: 60, buffer: 96 }),
+      step('Trim and label', 'Workbench', 1, 1.5, [['set', 1]], ['labelled', 1], { variationPct: 25, machinePrice: 150, buffer: 48 }),
+      step('Box', 'Packing table', 1, 1, [['labelled', 1], ['box', 1]], ['candle', 1], { variationPct: 20, machinePrice: 120 }),
+    ],
+    target: { material: 'candle', perDay: 160 }, hoursPerDay: 8, wagePerHour: 20, carryOver: true,
+  };
+}
+
 export const EXAMPLES: { id: string; blurb: string; make: () => Plan }[] = [
-  { id: 'bakery', blurb: 'Five steps in a row. The oven looks like the problem. Is it?', make: bakery },
+  { id: 'bakery', blurb: 'Five steps in a row. A second oven looks like enough. Is it?', make: bakery },
+  { id: 'candles', blurb: 'Every machine has time to spare. The one person does not.', make: candles },
   { id: 'stools', blurb: 'Two parts made side by side, then joined at one bench.', make: stools },
   { id: 'circuits', blurb: 'The circuit board chain from the original FORGE game.', make: circuitExample },
 ];

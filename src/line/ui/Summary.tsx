@@ -6,7 +6,7 @@ import type { Edit } from './usePlan';
 
 function describe(p: Plan, s: Suggestion): { title: string; effect: string } {
   const name = (id: string) => p.steps.find((x) => x.id === id)!;
-  const buys = Object.entries(s.machines).map(([id, n]) => `${n} ${name(id).machine.toLowerCase()} for ${name(id).name.toLowerCase()}`).join(', ');
+  const buys = [...(s.people ? [s.people === 1 ? '1 person' : `${s.people} people`] : []), ...Object.entries(s.machines).map(([id, n]) => `${n} ${name(id).machine.toLowerCase()} for ${name(id).name.toLowerCase()}`)].join(', ');
   const pay = s.paybackDays === null ? 'It does not pay for itself at these prices.' : s.cost > 0 ? `Pays for itself in ${days(s.paybackDays)}.` : '';
   const gain = `${whole(s.after.perDay)} a day, ${s.profitGain >= 0 ? `${money(p.currency, s.profitGain)} more` : `${money(p.currency, -s.profitGain)} less`} profit.`;
   switch (s.kind) {

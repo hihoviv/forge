@@ -1,6 +1,6 @@
 import type { Analysis } from '../engine/analyse';
 import { patchStep } from '../model/edit';
-import { LIMITS, maker, materialName, newStep, type Plan } from '../model/plan';
+import { headcount, LIMITS, maker, materialName, newStep, type Plan } from '../model/plan';
 import { Diagram } from './Diagram';
 import { NumBox, NumField, Stepper } from './fields';
 import { duration, pct, qty, whole } from './format';
@@ -8,26 +8,39 @@ import { StepEditor } from './StepEditor';
 import { Summary } from './Summary';
 import type { Edit } from './usePlan';
 
+/** What holds the line back, in words */
+export const limitName = (p: Plan, a: Analysis): string | undefined => (a.teamIsLimit ? (p.team === 1 ? 'Having one person' : 'The team') : p.steps.find((s) => s.id === a.bottleneck)?.name);
+
 /** The answer first: what the line makes and what holds it back. */
-function Headline({ plan, analysis: a, edit }: { plan: Plan; analysis: Analysis; edit: Edit }) {
-  const limit = plan.steps.find((s) => s.id === a.bottleneck);
+export function Verdict({ plan, analysis: a, as: H = 'h1' }: { plan: Plan; analysis: Analysis; as?: 'h1' | 'h2' }) {
+  const limit = limitName(plan, a);
   const product = materialName(plan, plan.target.material).toLowerCase();
   const error = a.problems.find((p) => p.level === 'error');
   const enough = a.maxPerDay >= plan.target.perDay - 1e-6;
-  const products = plan.materials.filter((m) => m.id === plan.target.material || maker(plan, m.id));
   return (
-    <div className="headline">
-      <div aria-live="polite">
-        {error ? <h1 className="err">{error.text}</h1> : (
-          <h1>
+      <div className="verdict" aria-live="polite">
+        {error ? <H className="err">{error.text}</H> : (
+          <H>
             {enough ? `This line covers your target of ${whole(plan.target.perDay)} a day.` : <>This line makes {whole(a.maxPerDay)} of the {whole(plan.target.perDay)} a day you want.</>}{' '}
-            {limit && !enough && <><mark>{limit.name}</mark> holds it back.</>}
-          </h1>
+            {limit && !enough && <><mark>{limit}</mark> holds it back.</>}
+          </H>
         )}
-        {!error && limit && enough && <p>It could make up to {whole(a.maxPerDay)} {product} a day before {limit.name.toLowerCase()} becomes the limit.</p>}
+        {!error && limit && enough && <p>It could make up to {whole(a.maxPerDay)} {product} a day before {a.teamIsLimit ? 'the team’s time' : limit.toLowerCase()} becomes the limit.</p>}
         {!error && !enough && <p>These are averages for a line that is already running. Simulate a day to see what start-up, breakdowns and queues do to it.</p>}
         {a.problems.filter((p) => p.level === 'warning').map((p) => <p key={p.text} className="warn">{p.text}</p>)}
       </div>
+  );
+}
+
+function Headline({ plan, analysis, edit }: { plan: Plan; analysis: Analysis; edit: Edit }) {
+  const products = plan.materials.filter((m) => m.id === plan.target.material || maker(plan, m.id));
+  const share = (on: boolean) => {
+    const { team: _, ...rest } = plan;
+    edit(on ? { ...rest, team: Math.max(1, Math.round(headcount(plan))) } : rest);
+  };
+  return (
+    <div className="headline">
+      <Verdict plan={plan} analysis={analysis} />
       <div className="setup">
         <div className="field">
           <label htmlFor="product">Finished product</label>
@@ -38,6 +51,14 @@ function Headline({ plan, analysis: a, edit }: { plan: Plan; analysis: Analysis;
         <NumField label="Wanted per day" value={plan.target.perDay} limits={LIMITS.perDay} onChange={(perDay) => edit({ ...plan, target: { ...plan.target, perDay } }, 'target')} />
         <NumField label="Working day" value={plan.hoursPerDay} limits={LIMITS.hoursPerDay} after="hours" onChange={(hoursPerDay) => edit({ ...plan, hoursPerDay }, 'hours')} />
         <NumField label="Wage" value={plan.wagePerHour} limits={LIMITS.money} before={plan.currency} after="per hour" onChange={(wagePerHour) => edit({ ...plan, wagePerHour }, 'wage')} />
+        <div className="field">
+          <label htmlFor="who">Who does the work</label>
+          <select id="who" value={plan.team ? 'team' : 'own'} onChange={(e) => share(e.target.value === 'team')}>
+            <option value="own">People at each step</option>
+            <option value="team">One shared team</option>
+          </select>
+        </div>
+        {plan.team && <NumField label="Team size" value={plan.team} limits={LIMITS.team} integer after={plan.team === 1 ? 'person' : 'people'} onChange={(team) => edit({ ...plan, team }, 'team')} />}
       </div>
     </div>
   );

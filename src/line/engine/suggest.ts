@@ -5,6 +5,8 @@ import { analyse, batchesPerHour, type Analysis } from './analyse';
 export interface Suggestion {
   id: string;
   kind: 'reach-target' | 'add-machine' | 'speed-up' | 'spare';
+  /** people to add to a shared team */
+  people?: number;
   step?: string;
   /** machines to add (or remove, when negative) per step */
   machines: Record<string, number>;
@@ -26,7 +28,7 @@ const withMachines = (p: Plan, d: Record<string, number>): Plan => ({
 export function suggest(p: Plan, now: Analysis): Suggestion[] {
   if (now.blocked) return [];
   const out: Suggestion[] = [];
-  const add = (s: Pick<Suggestion, 'id' | 'kind' | 'step' | 'machines' | 'cycleSec'>, plan: Plan) => {
+  const add = (s: Pick<Suggestion, 'id' | 'kind' | 'step' | 'machines' | 'cycleSec' | 'people'>, plan: Plan) => {
     const after = analyse(plan);
     const cost = p.steps.reduce((a, x) => a + Math.max(0, s.machines[x.id] ?? 0) * x.machinePrice, 0);
     const profitGain = after.profit - now.profit;
@@ -34,15 +36,18 @@ export function suggest(p: Plan, now: Analysis): Suggestion[] {
   };
   const short = p.steps.filter((s) => now.loads[s.id].runsPerUnit > 0 && now.loads[s.id].machinesNeeded > s.machines);
 
-  if (short.length) {
+  const people = p.team && now.team && now.team.needed > p.team ? now.team.needed - p.team : 0;
+
+  if (short.length || people) {
     const d = Object.fromEntries(short.map((s) => [s.id, now.loads[s.id].machinesNeeded - s.machines]));
-    add({ id: 'target', kind: 'reach-target', machines: d }, withMachines(p, d));
+    const grown = withMachines(p, d);
+    add({ id: 'target', kind: 'reach-target', machines: d, people }, people ? { ...grown, team: p.team! + people } : grown);
 
-    const b = p.steps.find((s) => s.id === now.bottleneck)!;
+    const b = p.steps.find((s) => s.id === now.bottleneck);
     // the same first purchase would otherwise be listed twice
-    if (short.length > 1 || d[b.id] > 1) add({ id: `add-${b.id}`, kind: 'add-machine', step: b.id, machines: { [b.id]: 1 } }, withMachines(p, { [b.id]: 1 }));
+    if (b && (short.length > 1 || d[b.id] > 1)) add({ id: `add-${b.id}`, kind: 'add-machine', step: b.id, machines: { [b.id]: 1 } }, withMachines(p, { [b.id]: 1 }));
 
-    if (short.length === 1 && b.machines > 0) {
+    if (b && short.length === 1 && !people && b.machines > 0) {
       const cycleSec = b.cycleSec / now.loads[b.id].load;
       if (cycleSec > b.cycleSec * 0.6) add({ id: `speed-${b.id}`, kind: 'speed-up', step: b.id, machines: {}, cycleSec }, { ...p, steps: p.steps.map((s) => (s.id === b.id ? { ...s, cycleSec } : s)) });
     }

@@ -3,14 +3,16 @@ import { analyse } from '../engine/analyse';
 import { planCsv } from '../model/csv';
 import { EXAMPLES } from '../model/examples';
 import { isForgeSave, planFromForgeSave } from '../model/fromForge';
-import { blankPlan, newId, parsePlan, type Plan } from '../model/plan';
+import { newId, parsePlan, type Plan } from '../model/plan';
 import { packPlan, unpackPlan } from '../model/share';
 import { deleteBroken, deletePlan, loadAll, savePlan } from '../store/plans';
 import { CompareView } from './CompareView';
 import { useConfirm, useName } from './fields';
 import { whole } from './format';
-import { LineView } from './LineView';
+import { Demo } from './Demo';
+import { LineView, limitName } from './LineView';
 import { MaterialsView } from './MaterialsView';
+import { NewPlan } from './NewPlan';
 import { SimulateView } from './SimulateView';
 import { usePlan } from './usePlan';
 
@@ -137,9 +139,9 @@ function Home({ onOpen, onError }: { onOpen: (p: Plan, notes?: string[]) => void
       <header className="top"><span className="mark">FORGE</span><div className="tools"><ThemeButton /></div></header>
       <main className="page home">
         <h1>Find the step that holds your line back.</h1>
-        <p className="lede">Describe how you make something: the steps, machines and times. FORGE works out what limits you, what a fix costs, and what a whole working day looks like.</p>
+        <p className="lede">For bakeries, workshops and studios. Type your steps, and FORGE finds the limit, plays out a working day, and tests each fix before you pay for it.</p>
         <div className="actions">
-          <button type="button" className="btn primary" onClick={() => onOpen(blankPlan())}>Plan a new line</button>
+          <a className="btn primary" href="#/new">Plan a new line</a>
           <button type="button" className="btn" onClick={() => file.current?.click()}>Open a file</button>
           <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void open(f); }} />
         </div>
@@ -150,10 +152,9 @@ function Home({ onOpen, onError }: { onOpen: (p: Plan, notes?: string[]) => void
             <ul className="plans">
               {lib.plans.map((p) => {
                 const a = analyse(p);
-                const limit = p.steps.find((s) => s.id === a.bottleneck);
                 return (
                   <li key={p.id}>
-                    <a href={`#/${p.id}/line`}><strong>{p.name}</strong><span>{a.blocked ? 'Needs fixing' : a.maxPerDay >= p.target.perDay - 1e-6 ? `Covers its target of ${whole(p.target.perDay)} a day` : `Makes ${whole(a.maxPerDay)} of ${whole(p.target.perDay)} a day, held back by ${limit?.name.toLowerCase()}`}</span></a>
+                    <a href={`#/${p.id}/line`}><strong>{p.name}</strong><span>{a.blocked ? 'Needs fixing' : a.maxPerDay >= p.target.perDay - 1e-6 ? `Covers its target of ${whole(p.target.perDay)} a day` : `Makes ${whole(a.maxPerDay)} of ${whole(p.target.perDay)} a day, held back by ${limitName(p, a)?.toLowerCase()}`}</span></a>
                     <button type="button" className="link" aria-label={`Delete ${p.name}`} onClick={() => confirm.open({ title: `Delete “${p.name}”?`, body: 'It is only stored in this browser, so this cannot be undone.', action: 'Delete plan', run: () => { deletePlan(p.id); setLib(loadAll()); } })}>Delete</button>
                   </li>
                 );
@@ -164,6 +165,8 @@ function Home({ onOpen, onError }: { onOpen: (p: Plan, notes?: string[]) => void
         {lib.broken.map((b) => (
           <p key={b.key} className="banner err">One saved plan could not be read. <button type="button" className="link" onClick={() => download('unreadable-plan.txt', 'text/plain', b.raw)}>Download what is left</button> <button type="button" className="link" onClick={() => confirm.open({ title: 'Remove the unreadable plan?', body: 'Download it first if you might want to recover it.', action: 'Remove it', run: () => { deleteBroken(b.key); setLib(loadAll()); } })}>Remove it</button></p>
         ))}
+
+        <Demo onOpen={onOpen} />
 
         <section>
           <h2>Start from an example</h2>
@@ -226,7 +229,7 @@ function Pages() {
   return (
     <>
       {notice?.on === route.id && <div className={`banner notice${notice.err ? ' err' : ''}`} role={notice.err ? 'alert' : 'status'}><ul>{notice.text.map((t, i) => <li key={i}>{t}</li>)}</ul><button type="button" className="link" onClick={() => setNotice(null)}>Dismiss</button></div>}
-      {route.id ? <PlanPage key={route.id} id={route.id} tab={route.tab} onOpen={onOpen} onNote={(t) => setNotice({ text: [t], err: false, on: route.id })} /> : <Home onOpen={onOpen} onError={(t) => setNotice({ text: [t], err: true, on: null })} />}
+      {route.id === 'new' ? <NewPlan onOpen={onOpen} /> : route.id ? <PlanPage key={route.id} id={route.id} tab={route.tab} onOpen={onOpen} onNote={(t) => setNotice({ text: [t], err: false, on: route.id })} /> : <Home onOpen={onOpen} onError={(t) => setNotice({ text: [t], err: true, on: null })} />}
     </>
   );
 }
