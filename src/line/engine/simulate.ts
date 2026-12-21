@@ -167,9 +167,12 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
     idle[i].push(b.ttf);
     return true;
   };
+  const urgent = new Array<number>(n).fill(0);
   const startAll = () => {
     // whoever is furthest behind picks first, so steps that share a material get fair turns
-    order.sort((x, y) => started[x] / runsPerUnit[x] - started[y] / runsPerUnit[y] || y - x);
+    // with a shared team, a machine that then runs on its own comes first while little of its output is waiting
+    if (p.team) for (let i = 0; i < n; i++) urgent[i] = handsOn[i] <= steps[i].cycleSec / 2 && stock[i] < 2 * steps[i].output.qty ? 1 : 0;
+    order.sort((x, y) => urgent[y] - urgent[x] || started[x] / runsPerUnit[x] - started[y] / runsPerUnit[y] || y - x);
     for (let again = true; again; ) {
       again = false;
       for (const i of order) {
@@ -188,11 +191,12 @@ export function simulate(p: Plan, hours: number, seed: number): SimResult {
         working[i]++;
         const v = s.variationPct / 100;
         const pace = v ? 1 + v * (2 * rng.next() - 1) : 1;
+        run(i, s.cycleSec * pace, idle[i].pop()!);
+        // queued after the machine, so a person who stays to the end can start the same machine again
         if (p.team && handsOn[i] > 0) {
           free--;
           heap.push({ t: t + handsOn[i] * pace, seq: seq++, step: i, kind: 'free', left: 0, ttf: 0 });
         }
-        run(i, s.cycleSec * pace, idle[i].pop()!);
         again = true;
       }
     }

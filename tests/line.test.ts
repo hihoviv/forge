@@ -293,6 +293,21 @@ describe('a team that shares the work', () => {
     const need = (one.steps.a.made * 60 + one.steps.b.made * 30) / 36000;
     expect(one.team.reduce((x, y) => x + y, 0) / one.team.length).toBeCloseTo(need, 1);
   });
+  it('sends a person back to the machine they just finished with, not off to make spare parts', () => {
+    const q = { product: 'Tote', perDay: 40, price: 24, materialCost: 5, team: 2, hoursPerDay: 8, wagePerHour: 18 };
+    const p = quickPlan(q, readSteps('Cut, 10 min for 6\nSew, 25 min, 2 machines\nPack, 3 min'))!;
+    const r = simulate(p, 8, 1), made = p.steps.map((s) => r.steps[s.id].made);
+    expect(made[0] - made[1]).toBeLessThanOrEqual(12);
+  });
+  it('keeps a team near its limit over many days, and never above it', () => {
+    const q = { product: 'Jam', perDay: 200, price: 9, materialCost: 2, team: 1, hoursPerDay: 8, wagePerHour: 18 };
+    const jam = quickPlan(q, readSteps('Chop, 1 min\nCook, 40 min for 20, 5 min hands-on\nFill, 1 min\nSteam, 30 min for 40, 3 min hands-on\nLabel, 0.5 min'))!;
+    for (const p of [jam, { ...jam, team: 2 }, { ...example('candles'), team: 2 }]) {
+      const share = simulate({ ...p, carryOver: true }, 200, 1).total / 25 / analyse(p).maxPerDay;
+      expect(share).toBeGreaterThan(0.9);
+      expect(share).toBeLessThan(1.02);
+    }
+  });
   it('advises another person when that is what helps, wages included', () => {
     const r = improve(shared(1), 1);
     expect(r.combined).toMatchObject({ moves: [{ people: 1 }], wages: 200, cost: 0 });

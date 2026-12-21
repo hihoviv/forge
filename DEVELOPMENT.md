@@ -31,13 +31,14 @@ This is a change of direction, not only new features. The game stays in the repo
 - A new plan announced that it "covers your target" using placeholder numbers. It now opens on the first step and says the numbers are placeholders.
 
 - **The simulator was wrong, and it looked convincing.** A machine would not start until there was shelf space for its finished batch, so only two of the bakery's four proofing racks ever ran. That made a second oven look useless. Watching the playback gave it away. Machines now hold a finished batch until there is room, a test covers it, and the bakery's typical day went from 234 to 303.
+- **The simulated team made poor choices.** A sample bag line finished 14 a day against 31 on paper, because people cut spare fabric instead of going back to sewing. Fixing that exposed a second fault: they left machines empty that could have run alone. A test now compares 200 simulated hours with the calculated limit.
 - Pressing *Apply* on the Simulate page crashed it, because old results were drawn with the new plan. Results now stay with the plan they came from, and an unexpected fault shows a message instead of a blank page.
 
 ## Checks
 
 Run on 21 December 2026:
 
-- Type check, 137 tests (104 original, 33 new) and the production build pass.
+- Type check, 139 tests (104 original, 35 new) and the production build pass.
 - Used in a desktop browser at 1440 × 900 and at phone size (375 × 812), light and dark.
 - The built site was served from a `/forge/` subfolder, as on GitHub Pages. Planner and game both load without console errors.
 - Text contrast of the main text colours is at least 4.5 to 1 in both themes.

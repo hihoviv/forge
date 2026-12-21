@@ -16,10 +16,11 @@
 - **Import from the original game**: open a factory exported from FORGE and see its limit.
 - Undo and redo, automatic saving, plan files, spreadsheet export, printing, light and dark themes, phone layout.
 - Recovery of damaged plans: bad values are repaired and listed; unreadable plans can be downloaded before removal.
-- 33 tests for the planner.
+- 35 tests for the planner.
 
 ### Fixed
 - The simulator stopped machines from starting until there was room for their finished batch. They now hold it until there is room. Simulated results from the first published version were too low for lines with slow batches.
+- A shared team now loads machines that run on their own first, and people return to the machine they just finished with. Before, they made parts nobody needed while machines stood empty.
 
 ### Changed
 - The original game moved from `index.html` to `game.html`. Its rules and saves are unchanged.
