@@ -31,11 +31,14 @@ export const isForgeSave = (x: unknown): x is { name?: unknown; entities: unknow
 /** Turn a factory saved in the FORGE game into a plan, so its real bottleneck can be studied. */
 export function planFromForgeSave(save: { name?: unknown; entities: unknown[] }): { plan: Plan; notes: string[] } {
   const count: Record<string, number> = {};
-  for (const e of save.entities as { off?: boolean; crafter?: { recipe?: string | null } }[]) {
+  let idle = 0;
+  for (const e of save.entities as { off?: boolean; crafter?: { recipe?: string | null; auto?: boolean } }[]) {
     const r = e?.crafter?.recipe;
+    if (!r && e?.crafter?.auto && !e.off) idle++; // furnaces forget their recipe while empty
     if (r && RECIPE[r] && !e.off) count[r] = (count[r] ?? 0) + 1;
   }
   const notes: string[] = [];
+  if (idle) notes.push(`${idle === 1 ? 'One furnace was' : `${idle} furnaces were`} empty when this was saved, so the save does not say what to smelt there. Add the missing machines by hand.`);
   // the plan allows one step per product: keep the recipe with the most machines
   const best = new Map<string, string>();
   for (const id of Object.keys(count)) {
@@ -44,7 +47,7 @@ export function planFromForgeSave(save: { name?: unknown; entities: unknown[] })
     if (!other || count[id] > count[other]) best.set(item, id);
   }
   const kept = [...best.values()];
-  if (!kept.length) throw new Error('This factory has no running machines with a recipe yet, so there is no line to plan.');
+  if (!kept.length) throw new Error('This factory has no running machines with a recipe, so there is no line to plan. Let it run for a minute, then export it again.');
   const eaten = new Set(kept.flatMap((id) => RECIPE[id].inputs.map((i) => i.item)));
   const ends = [...best.keys()].filter((i) => !eaten.has(i));
   const product = (ends.length ? ends : [...best.keys()]).sort((a, b) => ITEM[b].price - ITEM[a].price)[0];

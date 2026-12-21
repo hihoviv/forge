@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { analyse } from '../src/line/engine/analyse';
 import { simulate, spread, STATES } from '../src/line/engine/simulate';
 import { suggest } from '../src/line/engine/suggest';
+import { insertAfter, makeInHouse, removeStep } from '../src/line/model/edit';
 import { planCsv } from '../src/line/model/csv';
 import { EXAMPLES } from '../src/line/model/examples';
 import { planFromForgeSave } from '../src/line/model/fromForge';
 import { blankPlan, newStep, parsePlan, removeMaterial, type Plan, type Step } from '../src/line/model/plan';
 import { deleteBroken, loadAll, loadPlan, savePlan, type Store } from '../src/line/store/plans';
+import { money, whole } from '../src/line/ui/format';
+import { layout } from '../src/line/ui/layout';
+import { reduce } from '../src/line/ui/usePlan';
 import { makePlan } from '../src/sim/planner';
 import { flatWorld, must } from './helpers';
 import { serializeWorld } from '../src/sim/serialize';
@@ -203,6 +207,53 @@ describe('plan files and storage', () => {
     expect(plan).toMatchObject({ name: 'Gears', target: { material: 'iron_gear' } });
     expect(plan.steps.find((s) => s.output.material === 'iron_ingot')!.machines).toBe(2);
     expect(analyse(plan)).toMatchObject({ blocked: false });
+    const idle = planFromForgeSave({ entities: [{ crafter: { recipe: 'smelt_iron' } }, { crafter: { recipe: null, auto: true } }] });
+    expect(idle.notes[0]).toMatch(/One furnace was empty/);
     expect(() => planFromForgeSave({ entities: [] })).toThrow(/no running machines/);
+  });
+});
+
+describe('editing the line', () => {
+  it('inserts a step in the middle or at the end, and removing it restores the line', () => {
+    const p = twoStep();
+    for (const id of ['a', 'b']) {
+      const { plan, step } = insertAfter(p, id);
+      expect(analyse(plan).order).toHaveLength(3);
+      expect(analyse(plan).order.indexOf(step)).toBe(id === 'a' ? 1 : 2);
+      expect(analyse(plan).revenue).toBeGreaterThan(0);
+      expect(removeStep(plan, step)).toEqual(p);
+    }
+  });
+  it('turns a bought material into a made one and back', () => {
+    const p = twoStep();
+    const { plan, step } = makeInHouse(p, 'raw');
+    expect(analyse(plan).order[0]).toBe(step);
+    expect(analyse(plan).bought).toEqual({});
+    expect(removeStep(plan, step)).toEqual(p);
+  });
+});
+
+describe('the screen', () => {
+  it('undoes a burst of typing as one step and forgets redo after a new edit', () => {
+    const a = blankPlan(), b = { ...a, name: 'b' }, c = { ...a, name: 'bc' }, d = { ...a, name: 'd' };
+    let s: Parameters<typeof reduce>[0] = { past: [], plan: a, future: [], key: null, at: 0 };
+    s = reduce(s, { type: 'edit', plan: b, key: 'name', at: 5000 });
+    s = reduce(s, { type: 'edit', plan: c, key: 'name', at: 5200 });
+    s = reduce(s, { type: 'undo' });
+    expect(s.plan).toBe(a);
+    expect(reduce(s, { type: 'redo' }).plan).toBe(c);
+    expect(reduce(s, { type: 'edit', plan: d, key: null, at: 9000 }).future).toEqual([]);
+  });
+  it('lays the line out left to right, even when steps feed each other in a loop', () => {
+    const p = twoStep();
+    const g = layout(p, 1000);
+    expect(g.nodes.find((n) => n.id === 'a')!.x).toBeLessThan(g.nodes.find((n) => n.id === 'b')!.x);
+    expect(g.width).toBeLessThanOrEqual(1000);
+    p.steps[0].inputs = [{ material: 'done', qty: 1 }];
+    expect(layout(p, 1000).nodes).toHaveLength(2);
+  });
+  it('never rounds a shortfall up to the target', () => {
+    expect(whole(479.9)).toBe('479');
+    expect(money('$', -0.001)).toBe('$0.00');
   });
 });

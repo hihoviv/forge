@@ -3,11 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FORGE — Industrial Automation</title>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23161a1f'/%3E%3Cpath d='M8 22l8-12 8 12z' fill='%23ff8a3d'/%3E%3C/svg%3E" />
+    <title>FORGE — production line planner</title>
+    <meta name="description" content="Plan a production line, find the step holding it back, and simulate a real working day before you spend money." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23161b1c'/%3E%3Cpath d='M5 9h6v14H5zM13 9h6v14h-6z' fill='%23edf1ef'/%3E%3Cpath d='M21 9h6v14h-6z' fill='%23ffcf00'/%3E%3C/svg%3E" />
+    <script>
+      const t = localStorage.getItem('forge.theme');
+      if (t) document.documentElement.dataset.theme = t;
+    </script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/line/main.tsx"></script>
   </body>
 </html>
