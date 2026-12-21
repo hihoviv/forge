@@ -1,0 +1,25 @@
+# Changelog
+
+## Hackathon work, from 21 December 2026
+
+### Added
+- **Line planner**, now the main page. Describe a production line; see its limit, costs and profit.
+- **Suggestions** with cost, extra profit and payback time, applied in one click.
+- **Day simulator** with random delays, breakdowns and full storage. Plays back over the diagram and reports the range over up to 40 runs.
+- **Comparison** of up to four plans.
+- **Import from the original game**: open a factory exported from FORGE and see its limit.
+- Undo and redo, automatic saving, plan files, spreadsheet export, printing, light and dark themes, phone layout.
+- Recovery of damaged plans: bad values are repaired and listed; unreadable plans can be downloaded before removal.
+- 23 tests for the planner.
+
+### Changed
+- The original game moved from `index.html` to `game.html`. Its rules and saves are unchanged.
+- Asset paths are relative, so the site runs from a subfolder.
+
+## Before the hackathon, 9 and 10 December 2026
+
+The starting point is commit `fd22836b90019ca14e725f5e68199dc41f3a63b5`.
+
+- A single-player factory game: mining, belts, fluids, power, research, contracts, scenarios, blueprints, saves and a tutorial.
+- 104 tests.
+- No README, no use outside the game.
